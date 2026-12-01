@@ -6,6 +6,33 @@ transfer. This repository contains source, tests, docs and application icons.
 No EXEs, installers, wheels, DLLs, Python environments, recordings, machine
 calibration, runtime receipts or ownership/interlock files are uploaded.
 
+## What can I do with it?
+
+| Function | Start here | Main result |
+| --- | --- | --- |
+| [Connect FemtoAPI](#connect-femtoapi) | Connect to the MESc file server | Browse open files, inspect references and read completed recordings without first exporting them from MESc |
+| [Match FOV](#match-fov) | Select a recording or a Cell Map plane | Align the current microscope field to a saved reference using calibrated XYZ translation |
+| [Spike QC](#spike-qc) | Select a completed Line or Chessboard recording | Inspect fluorescence traces, CS/SS detections, waveforms and per-ROI statistics |
+| [Cell Map](#cell-map) | Select a completed Z stack or open a saved project/TIFF | Annotate cells throughout a volume, save images and ROIs together, and transfer matched cells to MES |
+
+```mermaid
+flowchart LR
+    A["Saved, closed .mesc file"] --> C["Recording browser"]
+    B["Files open in MESc"] -->|Connect FemtoAPI| C
+    C --> D["Spike QC: traces and detections"]
+    C --> E["Cell Map: cells in a 3D volume"]
+    C --> F["Match FOV: saved reference to current field"]
+    E --> F
+    D -->|Export ROI| E
+    F --> G["Review translated ROIs"]
+    E -->|After its own Match FOV| G
+    G -->|Explicit Load to MES| H["MES special-scan pattern"]
+```
+
+Reading a recording and changing a microscope pattern are separate actions.
+The viewer-only launch supports browsing and analysis; native Match FOV and
+MES pattern loading require the normal launch and a commissioned microscope setup.
+
 ## Install with uv
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run:
@@ -33,11 +60,6 @@ does not start acquisition. `uv sync` does not install or configure a microscope
 
 ## Optional fast FemtoAPI reader
 
-Connect FemtoAPI to browse files open in MESc. **Real-time QC** analyzes NEW
-completed Line/Chessboard recordings; use **Analyze selected recording** for
-existing data. Historical unfinished entries do not block a different completed
-target. See [reading rules](MESC_READING_OPTIONS.md).
-
 For binary reads and automatic QC, build the isolated Windows x64 reader once:
 
 ```powershell
@@ -50,13 +72,316 @@ to the microscope; the Qt6 viewer never imports Qt5 into its process. Supported
 manual completed-data reads can use JSON without the helper; automatic QC
 requires binary. Actual acquisition/Save coexistence remains unvalidated.
 
-## Cell Map and hardware setup
+## Connect FemtoAPI
 
-Select a completed Z stack and click **Cell Map**, or use Tools → Cell Map to
-open a `.cellmap` / TIFF. Save Project embeds images and ROIs in one file. For
-calibrated MES volumes, select a reference plane, use **Match FOV**, then
-**Export to MES** for groups checked Export with an existing Chessboard profile.
-See [Cell Map coordinates/export](CELL_MAP_MES_1.2.17.md).
+**Purpose:** browse recordings in files already open in MESc, including data
+which MESc has not yet saved to disk. MES, the MATLAB microscope acquisition
+application, and MESc, the processing/file server, have different roles.
+An available file-server connection does not establish that the microscope is
+idle or that a recording has completed.
+
+### Browse and read recordings
+
+1. Start MESc normally and open the desired recording file. Establish the
+   connection while the acquisition application is idle and responsive.
+2. Click **Connect FemtoAPI** in MESC Hacker. The browser lists files, sessions
+   and recording units, with comments, scan type, rate and duration.
+3. Select a recording. Special scans initially show their linked spatial
+   reference and ROI geometry; the packed temporal scan data are separate.
+   Use **Composite**, **UG** or **UR**, **ROIs**, **Fit** and **Contrast** to
+   inspect the image. Z stacks also have a plane slider.
+4. Inspect **Summary** or **All metadata**. Click **Load ROI traces…** when
+   temporal pixels are needed, or open **Spike QC** to analyze the selected
+   completed recording. **Export selected…** exports selected recording data.
+
+Discovery runs automatically on a one-second schedule after connection. There
+is no manual Refresh button or Auto checkbox. A busy reader or slow server can
+delay an update; the schedule is not a guarantee that every new recording will
+appear within one second. New active/unfinalized units may appear as metadata
+before their pixels are available for analysis.
+
+**Disconnect** removes the API-backed entries and releases MESC Hacker's
+connection. Locally opened disk files remain. It does not close MES/MESc, save
+their files or stop their acquisition.
+
+### Data transfer and connection limits
+
+Small metadata use JSON. Supported pixel reads prefer the isolated binary helper,
+which avoids serializing millions of values as JSON. Completed manual reads can
+use the bounded JSON compatibility path; automatic QC requires binary. The reader
+checks file/unit identity, recording state, dimensions, data type, byte count,
+channel layout and calibration before accepting data. A private snapshot/cache
+may be used for subsequent viewing; the app does not open the active writer's
+HDF5 file directly.
+
+Current automatic QC reads **completed targets only**. Old unfinished flags on
+other recordings do not block a different verified completed target, and MESC
+Hacker does not rewrite MESc's `isBeingRecorded` flags. An explicit server-busy
+reply yields work; an API fault pauses background work until explicit
+reconnection rather than repeatedly sending failed requests.
+
+Connection-only disposable recording/Save tests passed, but a targeted metadata
+poll also produced a native FemtoAPI event-handler warning. Safe coexistence
+with all acquisition/Save paths is **not established**. The current restrictions
+and test evidence are described in [reading options](MESC_READING_OPTIONS.md).
+
+## Match FOV
+
+**Purpose:** return to the tissue region represented by a saved image, then
+reuse recorded ROI locations in that matched coordinate frame. The current model
+estimates XYZ **translation**; it does not estimate arbitrary mounting rotation
+or tissue deformation.
+
+### Run an alignment
+
+1. Select a reference in the main browser: a supported image recording, a chosen
+   Z-stack plane, or the linked background image of a special scan. The Line or
+   Chessboard trace matrix itself is not used as a spatial reference.
+2. Click **Match FOV**. Choose **XY actuator** and **Z focus**, then set starting
+   Z step, plane count and target tolerance. Alignment uses one channel:
+   **UG** by default, or **UR** if it shows more useful structure.
+3. Check the calculated Z range and movement limits. Seven planes at 4 µm spacing
+   cover **−12 to +12 µm** around the current search center. The table's Z search
+   ranges are relative to each iteration's center.
+4. Press **RUN** to start the explicitly selected capture and movement sequence.
+   The button becomes **Cancel** while running. Cancellation stops further work
+   after the current native operation is reconciled; it cannot instantly undo
+   an already issued movement or exposure.
+5. Review the image, XYZ residuals, Z score profile, iteration table and log.
+   **Export** saves the match report. **Tips**, beside **Advanced settings**,
+   explains the controls in the application.
+
+The window opens with a reachability check; opening it does not start a scan.
+Live sampling supports recognized AO scan pages and accepts collapsed
+**Focusing** controls when their selected native-page readback is valid. The
+optional native-stack route requires **AO Z-stack scan**. The chosen acquisition
+axis does not intentionally change the operator's Objective/FastZ focusing selector.
+
+### Acquisition and iteration cycle
+
+**Live sampling** is the default. It starts the existing MES raster in Live,
+moves the selected Z actuator, waits for settled focus and display averaging,
+then reads the native raster's `getLastImage` arrays. These frames do not create
+extra MESc recording units. This route uses the existing MES/MATLAB bridge;
+it is separate from FemtoAPI reads of completed recordings.
+
+The timing allowance per moved plane is:
+
+```text
+frame scan time × (display average + 1) + 300 ms movement allowance
+```
+
+For 123 ms frames and display average 4, this is about **915 ms**, plus native
+callback, validation and image-transfer overhead. Values come from MES's current
+scan parameters. The app preserves the acquisition/illumination settings rather
+than reducing averaging to make a run faster.
+
+**Native Z stack** is an alternative in Advanced settings. It uses MES's native
+Z sequencer, reads the exact completed result through the shared reader and
+restores the operator's stack settings after verified completion. It creates
+native stack recordings. Clean normal shutdown evidence exists, but does not
+certify every cancellation, timeout or fault path.
+
+```mermaid
+flowchart TD
+    A["Pin reference, channel, calibration and bounds"] --> B["Read current position; acquire baseline"]
+    B --> C["Acquire stack around iteration center"]
+    C --> D["Fit XY; score every Z plane at common XY"]
+    D --> E["Select highest-scoring acquired plane"]
+    E --> F{"Absolute Z residual within tolerance?"}
+    F -->|Yes| G["Hold center; correct XY only if needed"]
+    F -->|No| H["Move to best sampled Z; correct XY if needed"]
+    G --> I{"XYZ within tolerance and fresh verification passes?"}
+    I -->|Yes| J["Matched"]
+    I -->|No| K["Plan next iteration within original limits"]
+    H --> K
+    K --> C
+```
+
+Z residual is **best sampled Z minus the iteration's center Z**. The acquired
+maximum wins for a single peak, multiple peaks or a slope; exact ties favor the
+center. A single interior peak permits a smaller next Z step/range, on the
+actuator's representable grid. Multiple/no interior peaks retain the step/range.
+The original movement bounds, capture budget and maximum iterations still apply.
+
+Tolerance applies separately to **X, Y and Z**. A Z winner already within
+tolerance keeps the center, avoiding a needless small correction or compulsory
+finer stack. Focus still returns from the last acquired plane to that center.
+A larger Z correction requires another measured stack before success; reaching
+a commanded focus position alone is not proof of image alignment.
+
+### Similarity methods and normalization
+
+Advanced settings contain two independent choices: an XY registration method
+and a Z similarity method. Defaults are **Overlap ZNCC + Feature ZNCC**.
+
+| Method | How it works | When to compare it |
+| --- | --- | --- |
+| **Overlap ZNCC** — XY | Searches bounded translations using zero-mean normalized correlation of the actual overlap, then refines the best shift below one pixel | General starting point, including unequal FOV sizes with sufficient shared tissue |
+| **Phase-assisted ZNCC** — XY | Fourier phase correlation proposes a shift; overlap ZNCC checks/refines it and retains the overlap winner if the proposal is unsuitable | An alternative lateral proposal for textured images; it still computes the overlap map, so it is not inherently faster |
+| **Feature ZNCC** — Z | Scores processed pixel texture at every depth using one common refined XY transform | General depth matching; “feature” means processed pixels, not learned features or keypoint descriptors |
+| **Gradient ZNCC** — Z | Scores spatial Sobel edge magnitude with ZNCC | When cell/vessel boundaries are more stable than brightness; noisy edges can make the profile less reliable |
+
+Default preprocessing clips the 0.2nd/99.8th percentiles, smooths at 0.8 pixels,
+subtracts a 16-pixel Gaussian background and removes the mean. Optional local
+contrast normalization is available. ZNCC normalizes the compared overlap's mean
+and variance, reducing sensitivity to overall brightness offset and positive gain.
+A high score describes similar processed structure; it is not a probability of
+correct targeting.
+
+**Normalized difference** is the default display: red means stronger current
+image, blue means stronger reference, and white means a small difference **or
+missing overlap**. Opposite red/blue edges often reveal a remaining shift.
+Display scaling uses separate percentiles and does not change matching scores.
+Check the tissue structure and residuals alongside the color image.
+
+Reference and current FOV sizes/crops can differ: matching uses calibrated
+physical coordinates and their shared image area. Absolute coordinates alone
+cannot establish correspondence when there is no recognizable overlap. See the
+[registration and adapter guide](skills/match-fov/references/registration-and-adapters.md)
+for the implementation and future microscope-adapter boundary.
+
+### Load recorded ROIs after matching
+
+Right-click a supported special recording in the matched coordinate frame and
+choose **load ROIs (translated)**. Review the proposal, then explicitly select
+**Load ROIs into Pattern 2**. Recorded absolute XYZ coordinates receive the
+verified translation; stored Chessboard orientation and Line guide geometry are
+preserved. Loading is configuration-only: it does not start scanning or move XYZ.
+
+An ROI may extend outside the displayed raster and still be valid. Loading uses
+the calibrated native AO envelope, including the ROI footprint/drift margin and
+current Objective-relative AO Z reach. It does not use the image crop as a scan
+boundary. A supported native replacement path handles a different current pattern
+mode; incompatible or uncertain configurations still report a specific blocker.
+Re-match after moving the sample: fixed recorded coordinates do not automatically
+track tissue movement.
+
+## Spike QC
+
+**Purpose:** inspect temporal ROI fluorescence and detect candidate complex-spike
+(CS) and simple-spike (SS) events, with waveforms and per-ROI quality statistics.
+These are signal-derived detections for review, not a biological ground-truth label.
+
+### Analyze a recording
+
+1. Select a completed **Line** or **Chessboard** recording in the browser.
+   Open **Spike QC** from the main button or **Tools → Spike QC**, then click
+   **Analyze selected recording**.
+2. Choose one detection channel, **UG** by default. All acquired targets in that
+   channel are included, even when the recording contains only a partial saved
+   analysis-ROI list. The ROI selector changes the displayed trace.
+3. Choose **Default**, **Microzone**, **1 PC** or **Customize**. Adjust averaging,
+   rolling/downsampling, baseline and detection settings for the signal.
+   **Threshold** detects events using the configured criteria; **Template
+   matching** builds per-ROI templates from conservative threshold seeds and
+   applies the standalone detector's Combo logic. It needs sufficient clean seeds;
+   no external template bank is loaded.
+4. Inspect the fluorescence trace, dashed baseline, orange SS ticks and green
+   CS width bars. **Show detection channel** expands the detector tracks.
+   Settings changes trigger background recomputation.
+
+The **ROI statistics** table has one row per ROI, with CS/SS waveform, rate (Hz),
+SNR, dF/F (%) and FWHM (ms). Missing metrics show `--`. **Waveform** controls
+preview visibility; heatmap checkboxes color each metric relative to the other
+finite ROI values in that column. These display choices do not alter detections
+or exported numbers. **Distribution** opens waveform, autocorrelogram, width,
+SNR/dF/F/CV2 and rate/time-course views for the selected ROI or all ROIs.
+
+### Automatic QC and outputs
+
+- **Real-time QC** is opt-in completed-recording automation. Enable it after
+  connecting FemtoAPI to watch **new** supported recordings. It waits for the
+  exact target to become complete, then validates and transfers its pixels before
+  analysis. It does not stream active acquisition buffers. Existing recordings
+  are analyzed with **Analyze selected recording**.
+- Discovery has no added completion-grace delay. Transfer, server response and
+  detection still take time. Historical unfinished entries do not veto a different
+  completed target. Previous valid results remain visible during waiting/errors.
+- **Save detection** writes a standalone-compatible `_analyzed.npz`, containing
+  raw samples/timestamps, processed traces, detections, waveforms, metrics and
+  the settings used for that published result.
+- **Export ROI** adds selected ROIs to an open **Cell Map**, using a chosen map
+  and group. Group choices follow that map's current groups, initially Best,
+  Good and Bad. The button is unavailable without an open Cell Map. This saves
+  annotations to the map; it does not load a microscope pattern.
+
+For source-state and binary requirements, see [Connect FemtoAPI](#connect-femtoapi)
+and [automatic target QC](AUTOMATIC_TARGET_QC_1.2.19.md).
+
+## Cell Map
+
+**Purpose:** build a persistent cell inventory across a 3D image volume, keep
+group identity and coordinates, and reuse the same cells after FOV matching.
+
+### Create, annotate and save a map
+
+1. Select a completed Z-stack unit in the main browser and click **Cell Map**.
+   Alternatively, use **Tools → Cell Map** and **Open Project** for a saved
+   `.cellmap`, or **Open TIFF** for an image stack.
+2. Navigate depth with the Z slider/spinner. Adjust channel visibility, color and
+   contrast, and use **Fit** to reset the view. Display orientation follows the
+   recorded MES frame without changing raw pixels or stored coordinates.
+3. Select the **Current** group and click an unoccupied image location to add a
+   cell at that plane. Manage groups/cells in the editor. **On** controls a group's
+   marker visibility; **Export** independently selects its cells for export.
+4. Click **Save Project**. One compressed `.cellmap` contains the images, cells,
+   groups and metadata. The default name is `recording_comment.cellmap`, omitting
+   an empty comment and replacing invalid filename characters. Reopen it with
+   **Open Project**; the original image file is not required.
+
+Calibrated MES volumes retain absolute XYZ in µm alongside their volume
+coordinates. TIFF-only projects have pixel/plane coordinates and no MES absolute
+origin; they remain useful for annotation but cannot automatically use the MES
+matching/export actions. **Export** offers coordinate CSV, clipboard coordinates
+and current-view TIFF with or without annotations. **Save Project** preserves
+the full editable image-and-ROI project.
+
+### Match a volume and export its cells to MES
+
+Choose a recognizable plane with the Cell Map slider, then click **Match FOV**
+in its **Project** section. The selected plane is frozen as the reference for
+that run. A successful match provides one translation for the whole volume:
+
+```text
+current MES XYZ = original Cell Map XYZ + matched ΔXYZ
+```
+
+```mermaid
+flowchart LR
+    A["Cell Map: original volume and cell XYZ"] --> B["Select reference plane"]
+    B --> C["Match FOV to current microscope field"]
+    C --> D["One XYZ translation for all cells"]
+    A --> E["Groups checked Export"]
+    D --> F["Review translated Chessboard ROIs"]
+    E --> F
+    F -->|Load to MES| G["Selected MES Pattern 2–16"]
+```
+
+The cells' original coordinates and relative positions remain unchanged. The
+translation compensates a mounting/depth shift; it does not model rotation or
+deformation. When importing QC ROIs recorded in the current matched MES frame,
+the inverse translation maps them back into the saved volume. The import dialog
+also offers **Original Cell Map coordinates** for recordings already in that frame.
+
+For microscope export:
+
+1. Complete **this Cell Map's own Match FOV** in the current MES session.
+2. Check **Export** for the desired groups and click **Export to MES**.
+3. Review the selected destination **Pattern 2–16** and an existing fixed-pixel
+   **Chessboard** profile, then click **Load to MES**. Pattern 1 is background;
+   Cell Map export currently supports Chessboard only.
+4. Inspect placement in MES before scanning. Loading checks stopped AO 2P,
+   calibrated AO reach, profile compatibility and native readback. It can replace
+   a different current scan mode using the selected existing profile; it does not
+   guess sampling settings, move focus/stage, change illumination or start a scan.
+
+A saved map retains an alignment audit, not live export authorization. Reopening
+the map, restarting MES or moving the sample requires a new appropriate match.
+See [Cell Map coordinates and MES export](CELL_MAP_MES_1.2.17.md) for validation
+limits, including the remaining supervised acceptance work.
+
+## Microscope setup and operating boundaries
 
 Live alignment and pattern loading require a separately commissioned MES/MATLAB
 setup. Thorlabs XY also requires its installed MCM301 SDK and measured rig
