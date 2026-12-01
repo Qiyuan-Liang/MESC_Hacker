@@ -15,20 +15,6 @@ calibration, runtime receipts or ownership/interlock files are uploaded.
 | [Spike QC](#spike-qc) | Select a completed Line or Chessboard recording | Inspect fluorescence traces, CS/SS detections, waveforms and per-ROI statistics |
 | [Cell Map](#cell-map) | Select a completed Z stack or open a saved project/TIFF | Annotate cells throughout a volume, save images and ROIs together, and transfer matched cells to MES |
 
-```mermaid
-flowchart LR
-    A["Saved, closed .mesc file"] --> C["Recording browser"]
-    B["Files open in MESc"] -->|Connect FemtoAPI| C
-    C --> D["Spike QC: traces and detections"]
-    C --> E["Cell Map: cells in a 3D volume"]
-    C --> F["Match FOV: saved reference to current field"]
-    E --> F
-    D -->|Export ROI| E
-    F --> G["Review translated ROIs"]
-    E -->|After its own Match FOV| G
-    G -->|Explicit Load to MES| H["MES special-scan pattern"]
-```
-
 Reading a recording and changing a microscope pattern are separate actions.
 The viewer-only launch supports browsing and analysis; native Match FOV and
 MES pattern loading require the normal launch and a commissioned microscope setup.
@@ -182,21 +168,12 @@ restores the operator's stack settings after verified completion. It creates
 native stack recordings. Clean normal shutdown evidence exists, but does not
 certify every cancellation, timeout or fault path.
 
-```mermaid
-flowchart TD
-    A["Pin reference, channel, calibration and bounds"] --> B["Read current position; acquire baseline"]
-    B --> C["Acquire stack around iteration center"]
-    C --> D["Fit XY; score every Z plane at common XY"]
-    D --> E["Select highest-scoring acquired plane"]
-    E --> F{"Absolute Z residual within tolerance?"}
-    F -->|Yes| G["Hold center; correct XY only if needed"]
-    F -->|No| H["Move to best sampled Z; correct XY if needed"]
-    G --> I{"XYZ within tolerance and fresh verification passes?"}
-    I -->|Yes| J["Matched"]
-    I -->|No| K["Plan next iteration within original limits"]
-    H --> K
-    K --> C
-```
+![A saved 2D reference plane, a current 3D Z search and the same ROIs in the matched field](docs/diagrams/match-fov-geometry.svg)
+
+The saved reference is a **2D XY plane**. The current search samples a small
+**3D volume**, fitting XY and comparing its planes to find the best acquired Z.
+The accepted match then locates the reference anchor in current MES coordinates.
+The diagram is schematic: matching does not reconstruct a new 3D tissue model.
 
 Z residual is **best sampled Z minus the iteration's center Z**. The acquired
 maximum wins for a single peak, multiple peaks or a slope; exact ties favor the
@@ -248,6 +225,43 @@ choose **load ROIs (translated)**. Review the proposal, then explicitly select
 **Load ROIs into Pattern 2**. Recorded absolute XYZ coordinates receive the
 verified translation; stored Chessboard orientation and Line guide geometry are
 preserved. Loading is configuration-only: it does not start scanning or move XYZ.
+
+### How normal Match FOV translates coordinates
+
+The match establishes two corresponding anchors, expressed in calibrated µm:
+
+- **R:** the saved reference plane's center, calculated from its recorded
+  viewport origin, dimensions and orientation.
+- **C:** the same reference location in the final current MES field. This uses
+  the current viewport's physical anchor and the accepted remaining XY image
+  offset, converted into its XYZ axes. Its Z comes from the verified current
+  placement.
+
+Their difference maps the old recording frame into the current scan frame:
+
+```text
+Δ = C − R
+current ROI XYZ = recorded ROI XYZ + Δ
+```
+
+For example, if `Δ = (+12, −7, +18) µm`, an ROI recorded at
+`(40, −25, −17230) µm` is loaded at `(52, −32, −17212) µm`. Every Chessboard
+center and every XYZ point of a Line guide receives the **same** translation.
+Distances between targets, tile sizes and stored pattern orientation remain
+unchanged. Displaying the FOV with different view axes does not itself rotate
+the saved pattern.
+
+**The ROI translation is not the last iteration's residual.** That residual
+describes the small mismatch remaining around the current search center; the
+ROI transform describes the full old-to-current coordinate correspondence.
+Likewise, Thorlabs channel positions are actuator coordinates, not MES scan XYZ.
+The stage calibration is used to move the field during matching; raw stage
+travel is not added again to the ROI translation.
+
+The transform applies to recordings verified to share the matched source frame.
+It cannot be reused for an unrelated file/frame merely because its numbers look
+similar. Original recorded coordinates remain intact; the translated proposal
+is what is reviewed and loaded into MES.
 
 An ROI may extend outside the displayed raster and still be valid. Loading uses
 the calibrated native AO envelope, including the ROI footprint/drift margin and
@@ -341,28 +355,62 @@ the full editable image-and-ROI project.
 
 Choose a recognizable plane with the Cell Map slider, then click **Match FOV**
 in its **Project** section. The selected plane is frozen as the reference for
-that run. A successful match provides one translation for the whole volume:
+that run. A successful match provides one translation for the whole volume.
+
+![Two calibrated 3D volumes with corresponding 2D planes and cells, showing export and inverse import coordinate transforms](docs/diagrams/cell-map-coordinates.svg)
+
+The right-hand volume shows the saved cells' predicted positions in the current
+frame; matching one plane does not acquire a new copy of the entire volume.
+
+### Cell Map coordinates: volume, original absolute and current absolute
+
+There are three coordinate representations:
+
+| Representation | Meaning | Units |
+| --- | --- | --- |
+| Volume position `(u, v, k)` | Image pixel positions and depth-plane position inside the saved volume | Pixels / planes |
+| Original absolute position `p` | The cell's location in the MES coordinate frame recorded with the volume | µm |
+| Current absolute position `q` | Where that same cell should be targeted after the Cell Map match | µm |
+
+The stored volume calibration **A** maps `(u, v, k)` to original absolute XYZ.
+It includes pixel spacing, plane spacing/direction, image orientation and origin;
+plane number is therefore not itself an absolute Z value. In homogeneous form:
 
 ```text
-current MES XYZ = original Cell Map XYZ + matched ΔXYZ
+[pX, pY, pZ, 1]ᵀ = A · [u, v, k, 1]ᵀ
 ```
 
-```mermaid
-flowchart LR
-    A["Cell Map: original volume and cell XYZ"] --> B["Select reference plane"]
-    B --> C["Match FOV to current microscope field"]
-    C --> D["One XYZ translation for all cells"]
-    A --> E["Groups checked Export"]
-    D --> F["Review translated Chessboard ROIs"]
-    E --> F
-    F -->|Load to MES| G["Selected MES Pattern 2–16"]
+Matching the selected plane finds its corresponding current anchor. As in normal
+Match FOV, `Δ = current anchor − original anchor`. That translation applies to
+**every cell at every depth**, not just cells on the selected plane:
+
+```text
+Export to MES:                  q = p + Δ
+Import a current-frame QC ROI:  p = q − Δ
+Back to volume position:       [u, v, k, 1]ᵀ = A⁻¹ · [pX, pY, pZ, 1]ᵀ
 ```
 
-The cells' original coordinates and relative positions remain unchanged. The
-translation compensates a mounting/depth shift; it does not model rotation or
-deformation. When importing QC ROIs recorded in the current matched MES frame,
-the inverse translation maps them back into the saved volume. The import dialog
-also offers **Original Cell Map coordinates** for recordings already in that frame.
+For the illustrative `Δ = (+12, −7, +18) µm`:
+
+| Cell | Original absolute XYZ (µm) | Current target XYZ (µm) |
+| --- | --- | --- |
+| A | `(40, −25, −17230)` | `(52, −32, −17212)` |
+| B, 20 µm above A in Z | `(−10, 15, −17210)` | `(2, 8, −17192)` |
+
+Both cells move by the same Δ and remain 20 µm apart in Z. The saved image,
+volume calibration and original cell coordinates do not change. No reslicing,
+new volume rotation or deformation is introduced by this match. It assumes the
+relative anatomy remains sufficiently rigid for a single translation.
+
+For **Spike QC → Export ROI**, choose current matched MES coordinates when the
+recording was made after relocation: subtracting Δ brings its ROIs back into
+the stored volume before the volume bounds check. **Original Cell Map
+coordinates** is for recordings already in the old volume's frame; applying
+the inverse again would shift them incorrectly. A main-window match can support
+this import only when it is verified to reference the exact source volume and
+calibrated grid. **Export to MES still requires this Cell Map's own match.**
+
+### Load selected cells into MES
 
 For microscope export:
 

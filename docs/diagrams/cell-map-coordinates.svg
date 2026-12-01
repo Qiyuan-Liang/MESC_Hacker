@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" role="img" aria-labelledby="title desc">
+<title id="title">Cell Map: one matched plane translates an entire calibrated volume</title><desc id="desc">The stored volume affine converts pixel and plane positions to original absolute coordinates. Matching one selected plane gives a single XYZ translation for every cell. Export adds that translation; importing current-frame ROIs subtracts it.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#52667e"/></marker></defs>
+<rect width="1200" height="720" fill="#ffffff"/>
+<text x="28" y="43" font-family="Arial, Helvetica, sans-serif" font-size="29" fill="#24364b" font-weight="bold" text-anchor="start">Cell Map: one matched plane anchors the whole 3D cell inventory</text>
+<rect x="24" y="76" width="458" height="422" rx="14" fill="#f5f8fc" stroke="#dfe7ef" stroke-width="2"/>
+<rect x="718" y="76" width="458" height="422" rx="14" fill="#f5f8fc" stroke="#dfe7ef" stroke-width="2"/>
+<text x="48" y="114" font-family="Arial, Helvetica, sans-serif" font-size="25" fill="#24364b" font-weight="bold" text-anchor="start">Original Cell Map volume</text>
+<text x="742" y="114" font-family="Arial, Helvetica, sans-serif" font-size="25" fill="#24364b" font-weight="bold" text-anchor="start">Current microscope frame</text>
+<text x="48" y="146" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#5d7186" font-weight="normal" text-anchor="start">Stored image and cells remain unchanged</text>
+<text x="742" y="146" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#5d7186" font-weight="normal" text-anchor="start">Same cells; translated absolute XYZ</text>
+<polygon points="74,393 328,393 418,344 164,344" fill="#edf2f7" stroke="#b0bfce" stroke-width="2"/>
+<polygon points="74,338 328,338 418,289 164,289" fill="#cdf0f5" stroke="#087f9f" stroke-width="2"/>
+<polygon points="74,283 328,283 418,234 164,234" fill="#edf2f7" stroke="#b0bfce" stroke-width="2"/>
+<polygon points="74,228 328,228 418,179 164,179" fill="#edf2f7" stroke="#b0bfce" stroke-width="2"/>
+<path d="M 74 393 v -165" stroke="#8fa6ba" stroke-width="1.5" fill="none" stroke-dasharray="4 5"/>
+<path d="M 328 393 v -165" stroke="#8fa6ba" stroke-width="1.5" fill="none" stroke-dasharray="4 5"/>
+<path d="M 418 344 v -165" stroke="#8fa6ba" stroke-width="1.5" fill="none" stroke-dasharray="4 5"/>
+<path d="M 164 344 v -165" stroke="#8fa6ba" stroke-width="1.5" fill="none" stroke-dasharray="4 5"/>
+<circle cx="183" cy="374" r="9" fill="#238d65" stroke="#ffffff" stroke-width="2"/>
+<text x="197" y="380" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#24364b" font-weight="normal" text-anchor="start">A</text>
+<circle cx="260" cy="311" r="9" fill="#c18424" stroke="#ffffff" stroke-width="2"/>
+<text x="274" y="317" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#24364b" font-weight="normal" text-anchor="start">B</text>
+<circle cx="235" cy="205" r="9" fill="#7e69b4" stroke="#ffffff" stroke-width="2"/>
+<text x="249" y="211" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#24364b" font-weight="normal" text-anchor="start">C</text>
+<path d="M 217 307 v 18 M 208 316 h 18" stroke="#087f9f" stroke-width="2.5" fill="none" stroke-dasharray=""/>
+<text x="246" y="450" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#087f9f" font-weight="normal" text-anchor="middle">Cyan: selected reference plane</text>
+<polygon points="768,393 1022,393 1112,344 858,344" fill="#edf2f7" stroke="#b0bfce" stroke-width="2"/>
+<polygon points="768,338 1022,338 1112,289 858,289" fill="#cdf0f5" stroke="#087f9f" stroke-width="2"/>
+<polygon points="768,283 1022,283 1112,234 858,234" fill="#edf2f7" stroke="#b0bfce" stroke-width="2"/>
+<polygon points="768,228 1022,228 1112,179 858,179" fill="#edf2f7" stroke="#b0bfce" stroke-width="2"/>
+<path d="M 768 393 v -165" stroke="#8fa6ba" stroke-width="1.5" fill="none" stroke-dasharray="4 5"/>
+<path d="M 1022 393 v -165" stroke="#8fa6ba" stroke-width="1.5" fill="none" stroke-dasharray="4 5"/>
+<path d="M 1112 344 v -165" stroke="#8fa6ba" stroke-width="1.5" fill="none" stroke-dasharray="4 5"/>
+<path d="M 858 344 v -165" stroke="#8fa6ba" stroke-width="1.5" fill="none" stroke-dasharray="4 5"/>
+<circle cx="877" cy="374" r="9" fill="#238d65" stroke="#ffffff" stroke-width="2"/>
+<text x="891" y="380" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#24364b" font-weight="normal" text-anchor="start">A</text>
+<circle cx="954" cy="311" r="9" fill="#c18424" stroke="#ffffff" stroke-width="2"/>
+<text x="968" y="317" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#24364b" font-weight="normal" text-anchor="start">B</text>
+<circle cx="929" cy="205" r="9" fill="#7e69b4" stroke="#ffffff" stroke-width="2"/>
+<text x="943" y="211" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#24364b" font-weight="normal" text-anchor="start">C</text>
+<path d="M 911 307 v 18 M 902 316 h 18" stroke="#087f9f" stroke-width="2.5" fill="none" stroke-dasharray=""/>
+<text x="940" y="450" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#087f9f" font-weight="normal" text-anchor="middle">Cyan: selected reference plane</text>
+<path d="M 504 269 L 695 269" stroke="#52667e" stroke-width="3" fill="none" stroke-dasharray="" marker-end="url(#arrow)"/>
+<text x="600" y="242" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#24364b" font-weight="bold" text-anchor="middle">Matched ΔXYZ</text>
+<text x="600" y="309" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#24364b" font-weight="normal" text-anchor="middle">Every cell receives</text>
+<text x="600" y="336" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#24364b" font-weight="normal" text-anchor="middle">the same translation</text>
+<text x="600" y="386" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#5d7186" font-weight="normal" text-anchor="middle">No reslicing or</text>
+<text x="600" y="412" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#5d7186" font-weight="normal" text-anchor="middle">volume rotation</text>
+<rect x="24" y="519" width="1152" height="172" rx="10" fill="#eaf4fa" stroke="none" stroke-width="2"/>
+<text x="48" y="552" font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#24364b" font-weight="bold" text-anchor="start">Pixel/plane → original absolute µm</text>
+<text x="48" y="585" font-family="Arial, Helvetica, sans-serif" font-size="23" fill="#24364b" font-weight="normal" text-anchor="start">p = Avolume · [u, v, k, 1]ᵀ</text>
+<text x="48" y="619" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#24364b" font-weight="normal" text-anchor="start">Avolume stores spacing, orientation and origin.</text>
+<text x="48" y="650" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#5d7186" font-weight="normal" text-anchor="start">u, v: pixel positions; k: plane position</text>
+<path d="M 590 539 V 671" stroke="#c7d9e7" stroke-width="2" fill="none" stroke-dasharray=""/>
+<text x="620" y="552" font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#24364b" font-weight="bold" text-anchor="start">Between original and current absolute µm</text>
+<text x="620" y="586" font-family="Arial, Helvetica, sans-serif" font-size="23" fill="#24364b" font-weight="normal" text-anchor="start">Export to MES:        q = p + Δ</text>
+<text x="620" y="621" font-family="Arial, Helvetica, sans-serif" font-size="23" fill="#24364b" font-weight="normal" text-anchor="start">Import current ROI:   p = q − Δ</text>
+<text x="620" y="655" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#5d7186" font-weight="normal" text-anchor="start">Relative cell spacing is preserved in X, Y and Z.</text>
+</svg>
