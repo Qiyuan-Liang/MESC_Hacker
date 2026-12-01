@@ -1,0 +1,17 @@
+{
+  "source": "C:\\codes_softwares\\cell_dict_windows\\src\\aod_cell_register",
+  "sha256": {
+    "__init__.py": "a77eada1ff9bf382f109ae38a532b0ff358a021b5cd82a484c6aa1cae2101fe2",
+    "app.py": "855561b8e6922be1ac537ef6526b530f9c605b2df4d9a249cad482818c0e9226",
+    "viewer.py": "dbec0c3e9676b2a59a7e83f93cd2902366e39d29b46746ce2fe62b6171e962cc",
+    "models.py": "cafe159a1a89bf6c8d5014a8fe67ed3be53041a7df88532257b0057fc22696b6",
+    "image_stack.py": "9bbda305493840ade27dfadfb158481fa6177153c6ecb3aee237b4a4b5f02a72",
+    "luts.py": "5576ceb45cf8a41fca7346c4390c117b5ef47badf14a18e7370c3fb70f37b3da",
+    "exporters.py": "27b2b1376d6630984f7bfc5db36f51970dbbf84bac47bcf13cac9c016aa3bbe9"
+  },
+  "adaptations": [
+    "PySide6 binding / Signal",
+    "standard-library CSV serialization with unchanged columns/filtering",
+    "user-facing Cell Map names; optional sub-plane Z and source ROI provenance fields"
+  ]
+}

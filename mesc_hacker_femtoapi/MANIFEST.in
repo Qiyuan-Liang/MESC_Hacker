@@ -1,0 +1,5 @@
+include .python-version uv.lock README.md
+include *.bat
+recursive-include packaging *.py *.spec *.bat *.command *.iss
+include docs/INSTALL.md docs/VALIDATION.md
+recursive-include src/mesc_reader_app/assets *.svg *.png *.ico *.icns

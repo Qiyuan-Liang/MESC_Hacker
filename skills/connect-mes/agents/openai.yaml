@@ -1,0 +1,5 @@
+# Mandatory: Do not modify ANY existing MES program, code, or installation file.
+interface:
+  display_name: "Connect MES"
+  short_description: "MES focus, acquisition and storage evidence"
+  default_prompt: "Use $connect-mes to plan and verify a Python-to-MES operation without modifying the existing MES installation."

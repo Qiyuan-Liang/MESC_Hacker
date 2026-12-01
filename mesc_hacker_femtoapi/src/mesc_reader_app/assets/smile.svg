@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>MESC Hacker smiling face</title>
+  <circle cx="256" cy="256" r="232" fill="#147d85"/>
+  <circle cx="181" cy="213" r="23" fill="#fff8e7"/>
+  <circle cx="331" cy="213" r="23" fill="#fff8e7"/>
+  <path d="M153 300 C190 383 322 383 359 300" fill="none" stroke="#fff8e7" stroke-width="29" stroke-linecap="round"/>
+</svg>

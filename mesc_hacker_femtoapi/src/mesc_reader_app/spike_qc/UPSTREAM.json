@@ -1,0 +1,23 @@
+{
+  "source": "Standalone Spike detector, copied read-only 2026-11-27",
+  "sha256": {
+    "C:\\codes_softwares\\Spike detector\\src\\spike_detector\\utils\\processing.py": "215318e051ba5e33d438c163c129cd1cd1aaa09d2571190ba767c4f9ad8b2916",
+    "C:\\codes_softwares\\Spike detector\\src\\spike_detector\\utils\\boundaries.py": "bc235ae32e97aaf8a18858f8a7d81166ea9ee1b5b31334987d6330c9c6599e9f",
+    "C:\\codes_softwares\\Spike detector\\src\\spike_detector\\utils\\combo.py": "e4a8a86aa36e41a6e785cfccdf95e7122f61fa3ba74a70c5ed9bd92d69b86fea",
+    "C:\\codes_softwares\\Spike detector\\src\\spike_detector\\utils\\qc.py": "e5cb6f6d258c3213e766c7398a49f8debf7e5db645f65871bf21b31ab3650459",
+    "C:\\codes_softwares\\Spike detector\\src\\spike_detector\\utils\\widths.py": "f9c57de3943efcd7eb87384db4545f81668e785a237a0a44b5ee355ea0ba4c06",
+    "C:\\codes_softwares\\Spike detector\\src\\spike_detector\\utils\\whitening.py": "96abe84667454d60664ffe76eddd4d446ef3c5bca29661d1fb26241f3b7a05dd",
+    "C:\\codes_softwares\\Spike detector\\src\\spike_detector\\utils\\validation.py": "340ccee25f9a62fcdbbf8269656de3fe9aace2b8f48faad722b871a5b8e7adfa",
+    "C:\\codes_softwares\\Spike detector\\src\\spike_detector\\utils\\event_metrics.py": "8920f8cd3f3a2323fc7d7638241fd643f19ab3ab72feee909b41d4414a72ab02",
+    "C:\\codes_softwares\\Spike detector\\src\\spike_detector\\utils\\stats.py": "d54ac3ea674580e9e63332f3213e79ac4e84715586e08cdee3a6978f33e4e009",
+    "C:\\codes_softwares\\Spike detector\\src\\spike_detector\\utils\\denoise.py": "8c05267009201c8b6d7581f7d068b49db7cc04e9f3d995b45482973ac5c70d25",
+    "C:\\codes_softwares\\Spike detector\\src\\spike_detector\\gui.py": "358fb7fe8f5dde365bbea675f940f2607361a18091e74ff7891b7a4717e5925e"
+  },
+  "entry_points": "_detect_cell and _detect_observed_cell extracted verbatim",
+  "npz_export_builder": {
+    "source": "C:\\codes_softwares\\Spike detector\\src\\spike_detector\\gui.py",
+    "function": "_build_detection_export",
+    "sha256": "3188d39223b06758727b83eff5370ce5006628b0b5836861cc7111dbe4c9f84e",
+    "schema": "original method copied verbatim; headless adapter supplies recording identity and processed source trace"
+  }
+}

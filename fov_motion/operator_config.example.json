@@ -1,0 +1,4 @@
+{
+  "protectionRule": "Do not modify ANY existing MES program, code, or installation file.",
+  "calibrationFile": "runtime/calibration/calibration.json"
+}

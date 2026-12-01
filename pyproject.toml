@@ -1,0 +1,21 @@
+[project]
+name = "mesc-hacker-checkout"
+version = "1.2.20"
+description = "Source checkout environment for MESC Hacker and its separate microscope adapters"
+requires-python = ">=3.11,<3.14"
+dependencies = ["mesc-reader-app"]
+
+[tool.uv]
+package = false
+default-groups = []
+
+[tool.uv.sources]
+mesc-reader-app = { path = "mesc_hacker_femtoapi", editable = true }
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-qt>=4", "pyinstaller>=6.19,<7"]
+
+[tool.pytest.ini_options]
+pythonpath = ["mesc_hacker_femtoapi/src", "."]
+testpaths = ["mesc_hacker_femtoapi/tests", "fov_motion", "roi_relocation"]
+qt_api = "pyside6"
