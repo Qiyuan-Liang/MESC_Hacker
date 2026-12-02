@@ -7,7 +7,7 @@ def test_gui_load_preview_multiselect_trace(qtbot,fixture_file,monkeypatch,tmp_p
     from PySide6.QtCore import QSettings
     w=MainWindow(); qtbot.addWidget(w); w.show()
     w.settings = QSettings(str(tmp_path/'main.ini'), QSettings.Format.IniFormat)
-    assert w.windowTitle() == 'MESC Hacker 1.2.20'
+    assert w.windowTitle() == 'MESC Hacker 1.2.21'
     assert 'MESC Hacker' not in [label.text() for label in w.findChildren(__import__('PySide6.QtWidgets',fromlist=['QLabel']).QLabel)]
     assert w.main_splitter.count() == 2
     assert w.details_splitter.orientation() == Qt.Orientation.Vertical

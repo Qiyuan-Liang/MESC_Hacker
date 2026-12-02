@@ -46,6 +46,11 @@ The best integer shift is refined with a bounded Powell search. Unequal physical
 image sizes are handled on a common calibrated metric grid; center offsets matter
 when converting pixel translation to µm.
 
+The XY ambiguity margin compares distinct 3×3 local maxima outside the winner's
+3-pixel exclusion radius. Pixels on the same broad descending shoulder are not
+another match. Separate near-equal maxima and broad equal-score plateaus retain
+the ambiguity check; overlap, variance and search-boundary checks remain.
+
 **Phase-assisted ZNCC:** Hann-windowed Fourier transforms yield a cross-spectrum,
 whose magnitude is normalized so phase carries the translation proposal. A median
 proposal across selected channels is used on equal-sized grids. The code searches
@@ -81,7 +86,8 @@ ambiguous; a higher number is not automatically a better physical match.
    regardless of one, multiple or no interior peaks. Ties prefer the center.
    Keep image validity and XY ambiguity checks separate. Channel/region Z
    differences are diagnostic, without an axial veto or peak-prominence floor.
-4. Place selected Z at the best acquired plane and correct XY
+4. Hold the search center when the selected Z residual is within tolerance;
+   otherwise place Z at the best acquired plane. Correct XY as needed
    through the calibrated actuator mapping. Verify with a fresh frame. Pixel
    offsets become image-axis µm first, then actuator commands; they are not raw
    motor coordinates.
@@ -89,8 +95,9 @@ ambiguous; a higher number is not automatically a better physical match.
    multiple peaks, a slope/boundary winner or flat profile, keep step/range.
    Retain plane count and original bounds/budget/expiry. The latest policy uses
    the next numbered iteration, superseding retry-once/abort for axial shape.
-6. Declare success only with one sufficiently finely sampled interior peak,
-   XYZ residuals within tolerance and fresh verification. Otherwise continue within the iteration
+6. Declare success with XYZ residuals within tolerance and fresh verification;
+   no additional peak-shape or compulsory finer-sampling gate applies to Live.
+   Otherwise continue within the iteration
    budget or report the specific reason for stopping. Leave accepted final focus
    at the matched plane. Unknown hardware outcomes are never replayed.
 
@@ -100,8 +107,15 @@ larger than tolerance, another measured iteration is required before success.
 Z residual is the signed best acquired plane minus search center; the tolerance
 uses its absolute value. If the center wins, the next search center is unchanged.
 Focus still returns there if capture ended at the last plane. A flat or coarse
-center winner does not by itself prove alignment. Multiple/no peaks retain step
-until resolved or the finite run stops.
+center winner still requires valid image correspondence and fresh verification.
+Multiple/no peaks retain step if another iteration is needed. The acquired score
+maximum wins even for a one-ULP difference; only exactly equal maxima prefer center.
+
+The Live starting step is 0.1–10 µm. Plane spacing is distinct from a physical
+command: approaches are split at the unchanged maximum 4 µm focus increment.
+Native sequencer sampling remains limited to 4 µm; selecting a larger native
+step rejects before connection and asks for Live sampling. Both routes retain
+the 100 µm total-span ceiling, command grid, original travel and capture budget.
 
 Start with **Overlap ZNCC + Feature ZNCC** and bandpass preprocessing. Compare
 Phase-assisted XY when the lateral candidate is troublesome; compare Gradient Z

@@ -28,6 +28,11 @@ from .registration_source import fetch_pair, PROJECT_ROOT
 from .match_qc import IterationReview
 
 
+def match_stop_label(classification):
+    return dict(ambiguous_xy_correspondence='XY alignment unconfirmed',
+                weak_image_correspondence='Image correspondence unconfirmed').get(classification,'Z peak unconfirmed')
+
+
 def load_cached_pair(directory):
     directory=Path(directory).resolve()
     if not directory.is_relative_to((PROJECT_ROOT/'runtime').resolve()):
@@ -136,8 +141,8 @@ class FovMatchDialog(IterationReview,QDialog):
         form.addRow('Z focus',self.z_route)
         settings_layout.addWidget(routing)
         search=QGroupBox('Automatic alignment');form=self.form(search)
-        self.z_step=self.spin(4,.1,4)
-        self.z_step.setToolTip('A single interior peak refines the next Z step on the actuator grid. Within-tolerance Z keeps the search center. Native stacks span at most 100 µm.')
+        self.z_step=self.spin(4,.1,10)
+        self.z_step.setToolTip('Live sampling: up to 10 µm between planes, using bounded intermediate focus moves. Native Z-stack: up to 4 µm. Total span at most 100 µm. A single interior peak refines the next step on the actuator grid; within-tolerance Z keeps the search center.')
         self.z_planes=QSpinBox();self.z_planes.setRange(3,101);self.z_planes.setValue(7)
         self.z_planes.setToolTip('Includes both endpoints. Odd counts include the starting focus; even counts center between two planes. Unsupported actuator grids are rejected before motion.')
         self.z_range_label=QLabel();self.z_range_label.setWordWrap(True)
@@ -692,8 +697,9 @@ class FovMatchDialog(IterationReview,QDialog):
         if action=='stopped_no_peak' and getattr(self,'current_live_search',None):
             search=self.current_live_search;center=search['center_xyz_um'][2];half=search['z_half_range_um']
             self.update_iteration(dict(iteration=event['iteration'],searchMinZFromOrigin_um=center-half,
-                searchMaxZFromOrigin_um=center+half,searchCenterZFromOrigin_um=center,residualXYZ_um=[None,None,None],jointZncc=None,
-                qualityFlags=[event.get('reason','Z peak unconfirmed')],status='Z peak unconfirmed'),log=False)
+                searchMaxZFromOrigin_um=center+half,searchCenterZFromOrigin_um=center,
+                residualXYZ_um=[None,None,event.get('candidate_z_residual_um')],jointZncc=event.get('jointZncc'),
+                qualityFlags=[event.get('reason','Z peak unconfirmed')],status=match_stop_label(event.get('classification'))),log=False)
 
     def draw_depth_profile(self,event):
         r=event['result'];self.profile_plot.clear()
@@ -715,7 +721,8 @@ class FovMatchDialog(IterationReview,QDialog):
         if state=='mode_change_required':
             self.status.setText('Select AO 2P mode in MES, then run again.')
             return
-        if self.table.rowCount():self.table.setItem(self.table.rowCount()-1,6,QTableWidgetItem(state.replace('_',' ')))
+        label=match_stop_label(result.get('stopClassification')) if state=='stopped_no_peak' else state.replace('_',' ')
+        if self.table.rowCount():self.table.setItem(self.table.rowCount()-1,6,QTableWidgetItem(label))
         self.log_action('Live Match FOV finished: '+state)
         if state=='matched':
             if not result.get('requiresHardwareReconciliation'):
@@ -731,7 +738,8 @@ class FovMatchDialog(IterationReview,QDialog):
             self.status.setText('Z matched. XY travel limit reached.')
             self.log_action('Final XYZ (run frame): '+str(result['final_xyz_um'])+' µm')
         elif state=='stopped_no_peak':
-            self.status.setText('Stopped · Z peak unconfirmed')
+            self.status.setText('Stopped · '+label)
+            if result.get('stopReason'):self.log_action(result['stopReason'])
         else:
             self.status.setText('Stopped · '+state.removeprefix('stopped_').replace('_',' '))
 

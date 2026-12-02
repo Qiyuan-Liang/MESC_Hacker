@@ -8,6 +8,25 @@ from mesc_reader_app.registration import LinearZNCC, register_plane_pair, regist
 from mesc_reader_app.registration_source import resolve_reference
 
 
+def test_broad_single_xy_peak_is_not_its_own_competing_match():
+    from mesc_reader_app.registration import _spatial_peak_margin
+    y,x=np.mgrid[-30:31,-30:31]
+    scores=.75*np.exp(-(x*x+y*y)/(2*25.**2))
+    # The old fixed-radius test reports <.01 against the same peak's shoulder.
+    outside=x*x+y*y>9
+    assert scores[30,30]-scores[outside].max()<.01
+    assert _spatial_peak_margin(scores,(30,30)) is None
+
+
+def test_distinct_near_equal_xy_peaks_and_wide_plateaus_still_reject():
+    from mesc_reader_app.registration import _spatial_peak_margin
+    y,x=np.mgrid[-30:31,-30:31]
+    scores=np.maximum(.8*np.exp(-((x+12)**2+y*y)/8),.795*np.exp(-((x-12)**2+y*y)/8))
+    assert _spatial_peak_margin(scores,(30,18))==pytest.approx(.005)
+    plateau=np.zeros((21,21));plateau[5:16,5:16]=.8
+    assert _spatial_peak_margin(plateau,(10,10))==0
+
+
 def test_linear_zncc_matches_direct_overlap_and_has_correct_sign():
     rng=np.random.default_rng(33)
     moving=ndimage.gaussian_filter(rng.normal(size=(48,52)),1.)

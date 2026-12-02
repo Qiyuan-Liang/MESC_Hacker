@@ -32,7 +32,9 @@ def intent(settings,reference,routes,options):
     acquisition=options.get('acquisition','live')
     if acquisition not in ('live','native'):raise ValueError('Choose Live sampling or native Z-stack')
     if settings.initial_z_half_range_um>min(settings.z_limit_um,200):raise ValueError('Calculated Z range exceeds the maximum permitted displacement')
-    if settings.initial_z_step_um>4 or 2*settings.initial_z_half_range_um>100:raise ValueError('Match FOV supports starting steps <=4 um and spans <=100 um')
+    if 2*settings.initial_z_half_range_um>100:raise ValueError('Match FOV supports Z spans <=100 um; reduce the step or plane count')
+    if acquisition=='native' and settings.initial_z_step_um>4:
+        raise ValueError('Native Z-stack supports steps up to 4 µm. Choose Live sampling for steps up to 10 µm; bounded focus increments remain unchanged.')
     count=1+settings.max_iterations*(settings.initial_z_plane_count+1)
     if count>61:raise ValueError(f'This plan needs up to {count} captures; limit is 61. Reduce planes or maximum iterations.')
     budget=min(61,count+2*(settings.initial_z_plane_count+1))

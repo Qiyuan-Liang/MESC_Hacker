@@ -18,6 +18,14 @@ def test_even_tiny_interior_peak_uses_acquired_plane_not_parabolic_candidate():
     assert r['nextZStepScale']==.5 and r['axialLocalizationSupported']
 
 
+def test_one_ulp_higher_score_is_not_treated_as_a_tie():
+    higher=np.nextafter(.8,1.)
+    r=select_best_plane(profile([.8,higher,.8,.8,.8]),1)
+    assert r['bestPlaneIndex0']==1 and r['jointZncc']==higher
+    assert r['axialPeakAssessment']['tiedBestPlaneIndices0']==[1]
+    assert r['nextZStepScale']==.5
+
+
 @pytest.mark.parametrize('scores,best',[
     ([.7,.9,.8,.95,.85,.86,.7],3),([.7,.86,.85,.95,.8,.9,.7],3),
     ([.9,.8,.85,.8,.7],0),([.7,.8,.85,.8,.9],4)])

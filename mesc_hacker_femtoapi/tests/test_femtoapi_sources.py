@@ -351,7 +351,7 @@ def test_gui_api_comment_save_keeps_deletion_blocked(qtbot, api_repo):
     qtbot.addWidget(w)
     w.connect_femto_button.click()
     qtbot.waitUntil(lambda: w.current_unit is not None and bool(w.images), timeout=20000)
-    assert w.windowTitle() == "MESC Hacker 1.2.20"
+    assert w.windowTitle() == "MESC Hacker 1.2.21"
     assert w.temporary_copy.text() == "Temporary copy (disk files)"
     w.edit_comments.setChecked(True)
     item = w.unit_items[w.unit_key(w.current_unit)]

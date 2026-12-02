@@ -175,6 +175,24 @@ def test_missing_mes_focus_control_shows_setup_steps(qtbot):
     assert reason in dialog.activity_log.toPlainText()
 
 
+def test_xy_stop_is_not_relabelled_as_z_failure_at_completion(qtbot):
+    from mesc_reader_app.matching_window import FovMatchDialog
+    d=FovMatchDialog();qtbot.addWidget(d)
+    assert d.z_step.maximum()==10
+    assert 'up to 10 µm' in d.z_step.toolTip() and 'up to 4 µm' in d.z_step.toolTip()
+    d.z_step.setValue(10)
+    assert d.settings().initial_z_half_range_um==30
+    d.report_hardware_event(dict(action='acquiring_stack',iteration=1,center_xyz_um=[0,0,-100],z_half_range_um=6,z_step_um=2))
+    d.report_hardware_event(dict(action='stopped_no_peak',iteration=1,classification='ambiguous_xy_correspondence',
+        reason='Competing XY matches',candidate_z_residual_um=-2.,jointZncc=.554))
+    assert d.rows[0]['residualXYZ_um']==[None,None,-2.]
+    assert d.rows[0]['jointZncc']==.554
+    d.live_finished(dict(state='stopped_no_peak',stopClassification='ambiguous_xy_correspondence',stopReason='Competing XY matches'))
+    assert 'XY alignment unconfirmed' in d.status.text()
+    assert 'XY alignment unconfirmed' in d.table.item(0,6).text()
+    assert 'Z peak' not in d.status.text()
+
+
 def test_edge_recenter_reports_same_spacing_without_marking_a_match(qtbot):
     from mesc_reader_app.matching_window import FovMatchDialog
     dialog = FovMatchDialog()

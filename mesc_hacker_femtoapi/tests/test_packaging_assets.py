@@ -67,7 +67,7 @@ def test_windows_source_archive_is_complete(tmp_path):
     target=helper.create_archive(tmp_path/'kit.zip')
     with zipfile.ZipFile(target) as archive:
         names=set(archive.namelist())
-    prefix='MESC Hacker_v1.2.20_build/'
+    prefix='MESC Hacker_v1.2.21_build/'
     required={prefix+"mesc_hacker_femtoapi/"+name for name in ('Build Windows.bat','pyproject.toml','uv.lock',
               'packaging/MESCReader.spec','packaging/build_identity.py','src/mesc_reader_app/app.py',
               'src/mesc_reader_app/assets/smile.ico','tests/conftest.py')}
@@ -89,10 +89,10 @@ def test_windows_source_archive_is_complete(tmp_path):
 def test_shared_build_identity_and_version_change(tmp_path):
     root=Path(__file__).resolve().parents[1]
     identity=runpy.run_path(str(root/'packaging/build_identity.py'))['build_identity']
-    assert identity(root)==dict(software_name='MESC Hacker',version='1.2.20',
-                               executable_stem='MESC Hacker v1.2.20',
-                               kit_stem='MESC Hacker_v1.2.20_build',
-                               installer_stem='MESC Hacker v1.2.20 Setup')
+    assert identity(root)==dict(software_name='MESC Hacker',version='1.2.21',
+                               executable_stem='MESC Hacker v1.2.21',
+                               kit_stem='MESC Hacker_v1.2.21_build',
+                               installer_stem='MESC Hacker v1.2.21 Setup')
     (tmp_path/'src/mesc_reader_app').mkdir(parents=True)
     metadata=tmp_path/'src/mesc_reader_app/__init__.py'
     metadata.write_text('APP_NAME = "Test Software"\n__version__ = "0.3.0"\n')

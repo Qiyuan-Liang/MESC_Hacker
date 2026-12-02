@@ -94,8 +94,10 @@ class LinearZNCC:
 
 
 def _spatial_peak_margin(scores,peak):
+    """Compare distinct local maxima, not a broad winner's descending shoulder."""
     yy,xx=np.indices(scores.shape);outside=(yy-peak[0])**2+(xx-peak[1])**2>9
-    candidates=scores[outside&np.isfinite(scores)]
+    local_maxima=scores==ndimage.maximum_filter(scores,size=3,mode='constant',cval=-np.inf)
+    candidates=scores[outside&local_maxima&np.isfinite(scores)]
     return float(scores[peak]-np.max(candidates)) if candidates.size else None
 
 

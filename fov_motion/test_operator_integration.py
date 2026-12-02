@@ -37,10 +37,19 @@ def test_operator_intent_defaults_to_7_planes_41_frame_budget_without_old_permis
     with pytest.raises(ValueError,match='captures'):operator_plan.intent(PreviewSettings(initial_z_plane_count=21),'55,0,3',dict(xy='thorlabs',z='ao'),options)
 
 
-@pytest.mark.parametrize('settings',[dict(initial_z_step_um=8),dict(initial_z_plane_count=37,max_iterations=1)])
-def test_native_geometry_is_rejected_during_intent_before_any_connection(operator_config,settings):
-    with pytest.raises(ValueError,match='Match FOV supports starting steps'):
-        operator_plan.intent(PreviewSettings(**settings),'55,0,3',dict(xy='thorlabs',z='objective'),dict(operator_initiated=True,channels=['UR']))
+def test_ten_um_live_sampling_keeps_four_um_motion_limit(operator_config):
+    options=dict(operator_initiated=True,channels=['UG'])
+    settings=PreviewSettings(initial_z_step_um=10)
+    c=operator_plan.intent(settings,'55,0,3',dict(xy='thorlabs',z='objective'),options)
+    assert c['initial_z_step_um']==10 and c['initial_z_half_range_um']==30
+    assert c['max_z_step_um']==4 and c['capture_budget']==57
+    with pytest.raises(ValueError,match='Choose Live sampling'):
+        operator_plan.intent(settings,'55,0,3',dict(xy='thorlabs',z='objective'),dict(options,acquisition='native'))
+    with pytest.raises(ValueError,match='at most 10'):
+        operator_plan.intent(PreviewSettings(initial_z_step_um=10.1),'55,0,3',dict(xy='thorlabs',z='objective'),options)
+    with pytest.raises(ValueError,match='Z spans'):
+        operator_plan.intent(PreviewSettings(initial_z_plane_count=13,initial_z_step_um=10,max_iterations=1),
+            '55,0,3',dict(xy='thorlabs',z='objective'),options)
 
 
 @pytest.mark.parametrize('axis',['objective','ao'])

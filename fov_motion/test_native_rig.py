@@ -45,6 +45,17 @@ def test_focus_routes_split_known_target_and_preserve_unselected_axis():
         assert r.mes.ao==(0 if axis=='objective' else 2)
 
 
+def test_ten_um_spaced_live_planes_use_only_bounded_focus_increments():
+    r=rig();r.clearance.update(z_limit_um=40,max_z_step_um=4)
+    r.remaining_captures=20
+    r.capture_frame=lambda:dict(pixels=np.zeros((1,16,16)),channels=['UG'],
+        z_um=r.mes.z+r.mes.ao,pixel_size_xy_um=[1,1],viewport={})
+    stack=r.acquire_stack([0,0,-100],10,10)
+    np.testing.assert_allclose(stack['z_um'],[-110,-100,-90])
+    assert max(abs(delta) for _,delta in r.mes.moves)<=4
+    assert not r.stage.moves
+
+
 def test_bounds_rejected_before_focus_or_stack_capture():
     r=rig()
     with pytest.raises(RuntimeError,match='envelope'):r.focus_to_once(-97.)

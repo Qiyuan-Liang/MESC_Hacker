@@ -39,6 +39,17 @@ def test_no_peak_stops_without_correction_or_additional_iteration():
     assert rig.focus==[] and rig.frames==0
 
 
+def test_xy_rejection_keeps_best_z_candidate_and_exact_stop_reason():
+    rig=Rig()
+    result=run_match(rig,None,lambda *_:dict(peak_valid=False,reason='Competing XY matches',
+        classification='ambiguous_xy_correspondence',residual_xyz_um=[.5,.2,-2.],jointZncc=.554))
+    assert result['stopClassification']=='ambiguous_xy_correspondence'
+    assert result['stopReason']=='Competing XY matches'
+    assert result['stoppedCandidate']==dict(candidate_z_residual_um=-2.,jointZncc=.554)
+    assert result['events'][-1]['candidate_z_residual_um']==-2.
+    assert not rig.focus and rig.frames==0
+
+
 def test_shape_retains_step_on_multiple_or_no_peaks_and_refines_only_single_peak():
     rig=Rig(verified_after=4)
     result=run_match(rig,None,lambda ref,n:dict(peak_valid=True,residual_xyz_um=[0,0,0],

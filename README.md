@@ -1,4 +1,4 @@
-# MESC Hacker 1.2.20
+# MESC Hacker 1.2.21
 
 Desktop tools for Femtonics `.mesc` recordings: reference images, ROI traces,
 Spike QC, 3D Cell Map annotation, and separately guarded Match FOV / MES pattern
@@ -128,7 +128,10 @@ or tissue deformation.
    **UG** by default, or **UR** if it shows more useful structure.
 3. Check the calculated Z range and movement limits. Seven planes at 4 µm spacing
    cover **−12 to +12 µm** around the current search center. The table's Z search
-   ranges are relative to each iteration's center.
+   ranges are relative to each iteration's center. **Live sampling** permits
+   steps up to **10 µm** (seven planes cover ±30 µm); intermediate focus commands
+   retain the existing movement cap. **Native Z stack** remains limited to 4 µm
+   steps. The total planned span must remain at most 100 µm and inside travel limits.
 4. Press **RUN** to start the explicitly selected capture and movement sequence.
    The button becomes **Cancel** while running. Cancellation stops further work
    after the current native operation is reconciled; it cannot instantly undo
@@ -176,7 +179,8 @@ The accepted match then locates the reference anchor in current MES coordinates.
 The diagram is schematic: matching does not reconstruct a new 3D tissue model.
 
 Z residual is **best sampled Z minus the iteration's center Z**. The acquired
-maximum wins for a single peak, multiple peaks or a slope; exact ties favor the
+maximum wins for a single peak, multiple peaks or a slope, even when the score
+difference is only one floating-point increment; only exact ties favor the
 center. A single interior peak permits a smaller next Z step/range, on the
 actuator's representable grid. Multiple/no interior peaks retain the step/range.
 The original movement bounds, capture budget and maximum iterations still apply.
@@ -205,6 +209,12 @@ contrast normalization is available. ZNCC normalizes the compared overlap's mean
 and variance, reducing sensitivity to overall brightness offset and positive gain.
 A high score describes similar processed structure; it is not a probability of
 correct targeting.
+
+XY ambiguity compares **distinct local maxima**, rather than comparing a broad
+peak with its own descending shoulder. Real competing XY matches, insufficient
+image information and hardware-state faults still stop matching. An XY stop is
+reported as **XY alignment unconfirmed**, while retaining the sampled best Z and
+its score for inspection. See [the 1.2.21 matching fix](MATCH_FOV_1.2.21.md).
 
 **Normalized difference** is the default display: red means stronger current
 image, blue means stronger reference, and white means a small difference **or

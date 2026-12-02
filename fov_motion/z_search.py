@@ -14,16 +14,15 @@ def select_best_plane(result, tolerance_um):
     if p.ndim!=1 or len(p)<3 or z.shape!=p.shape or not np.isfinite([p,z]).all() or np.any(np.diff(z)<=0):
         raise ValueError('Require finite scores and increasing physical Z samples')
     center=float((z[0]+z[-1])/2)
-    epsilon=64*np.finfo(float).eps*max(1.,float(np.max(abs(p))))
-    winners=np.flatnonzero(p.max()-p<=epsilon)
-    # Exact/roundoff ties prefer the center, avoiding arbitrary focus drift.
+    winners=np.flatnonzero(p==p.max())
+    # Only exact ties prefer the center. Even a one-ULP higher score wins.
     best=int(winners[np.argmin(abs(z[winners]-center))])
     groups=[];start=0
     for i in range(1,len(p)+1):
-        if i<len(p) and abs(p[i]-p[start])<=epsilon:continue
+        if i<len(p) and p[i]==p[start]:continue
         stop=i-1
-        left=start==0 or p[start]>p[start-1]+epsilon
-        right=stop==len(p)-1 or p[stop]>p[stop+1]+epsilon
+        left=start==0 or p[start]>p[start-1]
+        right=stop==len(p)-1 or p[stop]>p[stop+1]
         if left and right and not (start==0 and stop==len(p)-1):
             groups.append((start,stop))
         start=i

@@ -66,8 +66,11 @@ def run_iterations(rig,reference,matcher,settings,report=None,cancel=None):
                                 edge_retry_used=True;iteration+=1;attempt=1
                                 continue
                             reason=blocked
-                    emit('stopped_no_peak',iteration=iteration,reason=reason,classification=match.get('classification'))
-                    return dict(state='stopped_no_peak',stopClassification=match.get('classification'),
+                    candidate=dict(jointZncc=match.get('jointZncc'),
+                        candidate_z_residual_um=(match['residual_xyz_um'][2] if match.get('residual_xyz_um') is not None else None))
+                    emit('stopped_no_peak',iteration=iteration,reason=reason,classification=match.get('classification'),**candidate)
+                    return dict(state='stopped_no_peak',stopClassification=match.get('classification'),stopReason=reason,
+                        stoppedCandidate=candidate,
                         iterations=history,events=events,hardwareConvergenceVerified=False,externalRestarts=restarts)
                 residual=np.asarray(match['residual_xyz_um'],float)
                 if residual.shape!=(3,) or not np.isfinite(residual).all():raise ValueError('Invalid matcher residual')

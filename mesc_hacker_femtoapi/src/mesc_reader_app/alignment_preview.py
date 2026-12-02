@@ -35,6 +35,8 @@ class PreviewSettings:
                 self.y_limit_um,self.z_limit_um,self.minimum_overlap,self.initial_z_step_um]
         if not np.isfinite(values).all() or min(values)<=0:
             raise ValueError('Ranges, tolerance and limits must be finite and positive')
+        if self.initial_z_step_um>10:
+            raise ValueError('Starting Z step must be at most 10 µm')
         if isinstance(self.max_iterations,bool) or int(self.max_iterations)!=self.max_iterations or not 1<=self.max_iterations<=20:
             raise ValueError('Use 1–20 iterations')
         if not .25<=self.minimum_overlap<=1:
