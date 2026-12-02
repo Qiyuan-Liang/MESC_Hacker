@@ -1,4 +1,4 @@
-# MESC Hacker 1.2.21
+# MESC Hacker 1.2.22
 
 Desktop tools for Femtonics `.mesc` recordings: reference images, ROI traces,
 Spike QC, 3D Cell Map annotation, and separately guarded Match FOV / MES pattern
@@ -170,6 +170,14 @@ Z sequencer, reads the exact completed result through the shared reader and
 restores the operator's stack settings after verified completion. It creates
 native stack recordings. Clean normal shutdown evidence exists, but does not
 certify every cancellation, timeout or fault path.
+
+The 1.2.22 native path uses one event-based completion wait instead of repeated
+MATLAB status requests during the stack. Preflight requires an observable native
+state property; unsupported setups are directed to Live sampling before starting.
+This replacement path still needs supervised microscope validation. A previous
+timeout has not been proven to be caused by status polling. Cancellation lets
+the current finite native acquisition finish. See the
+[native-stack failure review](NATIVE_STACK_1.2.22.md).
 
 ![A saved 2D reference plane, a current 3D Z search and the same ROIs in the matched field](docs/diagrams/match-fov-geometry.svg)
 

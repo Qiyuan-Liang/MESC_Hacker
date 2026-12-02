@@ -23,17 +23,26 @@ def acquire_native_stack(rig,targets,step):
         averageFrames=average,frameSeconds=mode.get('frameSeconds'),minimumIntegrationPerPlaneSeconds=(mode.get('frameSeconds') or 0)*average))
     rig._check()
     started=rig.mes.start_stack();changed=False;observation_error=None
+    def observe_stage():
+        nonlocal changed,observation_error
+        try:
+            state=rig.stage.snapshot();positions=np.array([state[i]['position_um'] for i in (1,2)])
+            if np.any(abs(positions-rig.expected_stage)>rig.clearance['stage_resolution_um']+1e-5) or any(p.get('status',0)&0x2F0 for p in state.values()):changed=True
+        except Exception as exc:observation_error=str(exc)
     def observe(reply):
         nonlocal changed,observation_error
         try:
             s=reply['snapshot'];require_ao2p(s)
-            state=rig.stage.snapshot();positions=np.array([state[i]['position_um'] for i in (1,2)])
-            if np.any(abs(positions-rig.expected_stage)>rig.clearance['stage_resolution_um']+1e-5) or any(p.get('status',0)&0x2F0 for p in state.values()):changed=True
+            observe_stage()
             inactive='fastZUm' if rig.z_axis=='objective' else 'objectiveUm'
             if abs(s[inactive]-before[inactive])>.051:observation_error='Inactive focus changed during native stack'
         except Exception as exc:observation_error=str(exc)
     estimate=len(targets)*average*(mode.get('frameSeconds') or 1.)
-    reply=rig.mes.wait(timeout=min(1800,max(120,estimate*3+30)),on_status=observe,cancel=rig.cancel)
+    wait_options=dict(timeout=min(1800,max(120,estimate*3+30)),on_status=observe,cancel=rig.cancel)
+    if getattr(rig.mes,'native_stack_event_wait',False):
+        wait_options['on_wait']=observe_stage
+        if rig.report:rig.report(dict(action='waiting_native_completion',operation_id=(started or {}).get('id')))
+    reply=rig.mes.wait(**wait_options)
     native_owned=rig.clearance.get('stack_acquisition')=='native_owned_stack'
     result=reply.get('lastResult') or {}
     if native_owned and not reply.get('pending') and not reply.get('uncertain'):
@@ -55,6 +64,7 @@ def acquire_native_stack(rig,targets,step):
     if abs(after[inactive]-before[inactive])>.051 or not targets[0]-.051<=after['sumUm']<=targets[-1]+.051:raise RuntimeError('Unexpected native stack focus response')
     rig.expected_focus=np.array([after['objectiveUm'],after['fastZUm']])
     receipt=dict(requestId=result['id'],kind='native_stack',planes=len(targets),axis=rig.z_axis,averageFrames=average)
+    if getattr(rig.mes,'native_stack_event_wait',False):receipt['completionMode']='event_wait'
     if native_owned:receipt.update(stackSettingsRestored=True,nativeTaskRetained=True)
     rig.capture_history.append(receipt)
     if observation_error:raise RuntimeError(observation_error)

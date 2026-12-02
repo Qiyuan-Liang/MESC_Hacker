@@ -1,4 +1,4 @@
-"""One project pipe worker for short calls into the existing MATLAB session.
+"""One project pipe worker for commands/event waits in the existing MATLAB session.
 
 Mandatory: Do not modify ANY existing MES program, code, or installation file.
 No MATLAB startup/quit, TCP service, native polling loop or action resend.
@@ -12,6 +12,7 @@ from pathlib import Path
 import queue
 import subprocess
 import threading
+import time
 import uuid
 
 
@@ -39,7 +40,7 @@ class AutomationTransport:
                 self.messages.put(None)
         threading.Thread(target=read,daemon=True,name='MES-COM-replies').start()
 
-    def __call__(self, script, timeout=20):
+    def __call__(self, script, timeout=20, on_idle=None, interval=.75):
         script = Path(script).resolve()
         if not script.is_relative_to(self.root) or script.suffix != '.m' or not script.is_file():
             raise ValueError('Only existing project scripts are allowed')
@@ -50,11 +51,24 @@ class AutomationTransport:
         identity = uuid.uuid4().hex
         self.process.stdin.write(json.dumps(dict(id=identity,script=str(script)))+'\n')
         self.process.stdin.flush()
-        try:
-            line = self.messages.get(timeout=timeout)
-        except queue.Empty as exc:
-            self.failed = True
-            raise subprocess.TimeoutExpired(str(script),timeout) from exc
+        deadline=time.monotonic()+timeout
+        while True:
+            remaining=deadline-time.monotonic()
+            if remaining<=0:
+                self.failed=True
+                raise subprocess.TimeoutExpired(str(script),timeout)
+            try:
+                line=self.messages.get(timeout=min(remaining,interval) if on_idle else remaining)
+                break
+            except queue.Empty as exc:
+                if time.monotonic()>=deadline:
+                    self.failed=True
+                    raise subprocess.TimeoutExpired(str(script),timeout) from exc
+                if on_idle:
+                    try:on_idle() # Local observer only; never another MATLAB request.
+                    except Exception as exc:
+                        self.failed=True
+                        raise OSError('Local wait observation failed; the native outcome must be reconciled') from exc
         if line is None:
             self.failed = True
             raise OSError('The MATLAB transport exited without a reply; no action resent')

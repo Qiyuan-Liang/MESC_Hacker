@@ -278,7 +278,7 @@ def lazy_services(reference_handle,identities=None,operator_managed=False,refere
         try:
             audit(dict(action='connecting_existing_mes'))
             mes=load('control_v5/controller.py','live_match_mes').MesController(
-                dispatcher_name='mes_native_stack_1132.m' if native else 'mes_live_readout_1217.m')
+                dispatcher_name='mes_native_stack_1222.m' if native else 'mes_live_readout_1217.m')
             owners['mes']=mes
             try:
                 reply=mes.connect();snap=reply['snapshot'];require_ao2p(snap)

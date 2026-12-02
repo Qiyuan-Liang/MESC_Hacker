@@ -53,3 +53,25 @@ def test_timeout_never_replays_or_restarts_the_worker(tmp_path):
         with pytest.raises(OSError):w(p,timeout=.01)
         assert len(calls)==1 and len(started)==1
     finally:w.close()
+
+
+def test_local_observations_during_one_pending_com_call_send_no_more_commands(tmp_path):
+    w,p,calls,started=harness(tmp_path,False);observations=[]
+    def observe():
+        observations.append(1)
+        if len(observations)==2:
+            started[0].stdout.q.put(json.dumps(dict(id=calls[0]['id'],returncode=0,stdout='',stderr=''))+'\n')
+    try:
+        assert w(p,timeout=1,on_idle=observe,interval=.01).returncode==0
+        assert len(calls)==1 and len(observations)==2
+    finally:w.close()
+
+
+def test_observer_failure_latches_transport_without_replay(tmp_path):
+    w,p,calls,started=harness(tmp_path,False)
+    def fail():raise RuntimeError('synthetic observer failure')
+    try:
+        with pytest.raises(OSError,match='reconciled'):w(p,timeout=1,on_idle=fail,interval=.01)
+        with pytest.raises(OSError):w(p)
+        assert len(calls)==1
+    finally:w.close()

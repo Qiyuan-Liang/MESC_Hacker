@@ -64,7 +64,7 @@ def calibrated_normalize(a):
 def mes_setup_instruction(error):
     """Show the operator action without MATLAB's internal control identifiers."""
     code, _, message = error.partition(': ')
-    if code in {'MESLIVE:StackTab', 'MESLIVE:StackTask', 'MESLIVE:NativeCapture', 'MESLIVE:NativeStackSettings', 'MESLIVE:Focusing', 'MESLIVE:NotRunning', 'MESZ5:Busy',
+    if code in {'MESLIVE:StackTab', 'MESLIVE:StackTask', 'MESLIVE:NativeCapture', 'MESLIVE:NativeStackSettings', 'MESLIVE:NativeCompletion', 'MESLIVE:Focusing', 'MESLIVE:NotRunning', 'MESZ5:Busy',
                 'MESLIVE:ModeRequired', 'MESBridge:NoMatlab', 'MESBridge:SessionCount', 'MESBridge:AutomationUnavailable'}:
         return message
     if code == 'MESZ5:Control' and any(tag in message for tag in ('vfAbsoluteObjective', 'vfAbsoluteFastZ', 'labelSumAbsolute')):
@@ -175,7 +175,7 @@ class FovMatchDialog(IterationReview,QDialog):
         self.acquisition_method.addItem('Native Z-stack','native')
         self.acquisition_method.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.acquisition_method.setMinimumContentsLength(18)
-        self.acquisition_method.setToolTip('Live uses current native frame timing and averaging. Native Z-stack requires the AO Z-stack scan page and creates a recording; its original stack settings are restored after verified completion.')
+        self.acquisition_method.setToolTip('Live uses current native frame timing and averaging. Native Z-stack requires the AO Z-stack scan page and an observable completion state; it creates a recording and restores original settings after verification. The new completion wait is offline-tested only; validate with disposable data first.')
         form.addRow('Method',self.acquisition_method);advanced_layout.addWidget(acquisition)
         travel=QGroupBox('XYZ displacement limits');form=self.form(travel)
         self.limit_spins=[self.spin(100,.1,10000) for _ in range(3)]
@@ -617,6 +617,7 @@ class FovMatchDialog(IterationReview,QDialog):
             baseline_capture_and_geometry_check='Capturing the baseline frame…',
             acquiring_stack='Preparing the Z stack…',
             matching_images='Calculating XYZ alignment…',
+            waiting_native_completion='Waiting for native stack completion…',
             verifying_fresh_frame='Verifying alignment with a fresh frame…',
             stopped_no_peak='Stopped: Z peak unconfirmed.',
             matched='Alignment verified.',
@@ -635,7 +636,7 @@ class FovMatchDialog(IterationReview,QDialog):
             human=(f"Live: {event['frameSeconds']*1000:.2f} ms/frame · average {event['displayAverage']:g} · "
                 f"300 ms movement allowance · minimum {event['planeIntervalSeconds']*1000:.1f} ms + native/transfer overhead.")
         if action=='plane_sampled':human=f"Plane {event['plane']}/{event['planes']} read in {event['elapsedSeconds']:.2f} s."
-        if action=='native_stack_experimental':human='Native Z-stack selected · creates a recording.'
+        if action=='native_stack_experimental':human='Native Z-stack · new completion wait needs microscope validation.'
         if action=='acquiring_native_stack':human=f"{event['axis'].capitalize()} stack · {event['planes']} planes · {event['averageFrames']:g} frames/plane"
         if action=='mode_change_required':
             human='Switch the microscope hardware/lightpath back to AO 2P mode in MES before matching.'

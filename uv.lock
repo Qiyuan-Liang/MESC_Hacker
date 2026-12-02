@@ -83,7 +83,7 @@ wheels = [
 
 [[package]]
 name = "mesc-hacker-checkout"
-version = "1.2.21"
+version = "1.2.22"
 source = { virtual = "." }
 dependencies = [
     { name = "mesc-reader-app" },
@@ -108,7 +108,7 @@ dev = [
 
 [[package]]
 name = "mesc-reader-app"
-version = "1.2.21"
+version = "1.2.22"
 source = { editable = "mesc_hacker_femtoapi" }
 dependencies = [
     { name = "h5py" },

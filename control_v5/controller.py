@@ -20,7 +20,7 @@ import importlib.util
 ROOT = Path(__file__).resolve().parent
 POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32/WindowsPowerShell/v1.0/powershell.exe"
 NATIVE_START_INTERLOCK = ROOT / 'runtime/NATIVE_START_UNRESOLVED.json'
-LIVE_MATCH_DISPATCHERS = {'mes_live_match_dispatch.m', 'mes_live_match_dispatch_1114.m', 'mes_live_readout_dispatch.m','mes_live_readout_1132.m','mes_live_readout_1133.m','mes_live_readout_1134.m','mes_live_readout_1217.m','mes_native_stack_1132.m'}
+LIVE_MATCH_DISPATCHERS = {'mes_live_match_dispatch.m', 'mes_live_match_dispatch_1114.m', 'mes_live_readout_dispatch.m','mes_live_readout_1132.m','mes_live_readout_1133.m','mes_live_readout_1134.m','mes_live_readout_1217.m','mes_native_stack_1132.m','mes_native_stack_1222.m'}
 
 
 class ControlError(RuntimeError):
@@ -85,6 +85,9 @@ class MesController:
         if dispatcher_name not in {'mes_control_dispatch.m','mes_match_dispatch.m'} | LIVE_MATCH_DISPATCHERS:
             raise ValueError('Unknown project dispatcher')
         self.dispatcher_name=dispatcher_name
+        self.native_stack_event_wait=dispatcher_name=='mes_native_stack_1222.m'
+        self._native_wait_timeout=120
+        self._native_wait_observer=None
         self.fast_live = dispatcher_name in {'mes_live_readout_1132.m','mes_live_readout_1133.m','mes_live_readout_1134.m','mes_live_readout_1217.m'}
         self.combined_live_wait_limit_seconds = 5 if dispatcher_name in {'mes_live_readout_1134.m','mes_live_readout_1217.m'} else 2
         self.token = ""
@@ -106,7 +109,7 @@ class MesController:
 
     def _run(self, script):
         command = json.loads((script.parent / "request.json").read_text(encoding="utf-8"))["command"]
-        if self.dispatcher_name in {'mes_live_readout_1132.m','mes_live_readout_1133.m','mes_live_readout_1134.m','mes_live_readout_1217.m','mes_native_stack_1132.m'}:
+        if self.dispatcher_name in {'mes_live_readout_1132.m','mes_live_readout_1133.m','mes_live_readout_1134.m','mes_live_readout_1217.m','mes_native_stack_1132.m','mes_native_stack_1222.m'}:
             if self._transport is None:
                 from control_v5.automation_transport import AutomationTransport
                 self._transport = AutomationTransport(ROOT,POWERSHELL)
@@ -116,6 +119,8 @@ class MesController:
                 requested=planned.get('requested') or {}
                 mode=(self.snapshot or {}).get('hardwareMode') or {}
                 timeout=min(1800,max(30,20+requested.get('layers',1)*((mode.get('frameSeconds') or 1)*(requested.get('average',1)+1)+.3)))
+            if command=='wait_native_stack':
+                return self._transport(script,timeout=self._native_wait_timeout,on_idle=self._native_wait_observer)
             return self._transport(script,timeout=timeout)
         return subprocess.run(
             [str(POWERSHELL), "-NoProfile", "-File", str(ROOT / "automation_call.ps1"), "-Script", str(script)],
@@ -209,6 +214,17 @@ class MesController:
             self._lock.release()
 
     def connect(self):
+        if self.native_stack_event_wait:
+            # A new dispatcher must never bypass a retained owner in 1132.
+            # Inspection issues no token and never clears that old state.
+            current=self.dispatcher_name
+            try:
+                self.dispatcher_name='mes_native_stack_1132.m'
+                legacy=self._call('inspect_readiness')
+            finally:
+                self.dispatcher_name=current
+            if 'originUm' in legacy or legacy.get('pending') or legacy.get('uncertain'):
+                raise OutcomeUnknown('The previous native-stack owner is still retained. Reconcile that exact operation before using the new native path; no state was cleared.')
         return self._call("connect")
 
     def inspect_readiness(self):
@@ -429,11 +445,23 @@ class MesController:
         finally:
             api.close()
 
-    def wait(self, timeout=120, interval=0.75, on_status=None, cancel=None):
+    def wait(self, timeout=120, interval=0.75, on_status=None, cancel=None, on_wait=None):
         """Reconcile the pending result, with one owned Stop on operator cancellation."""
         deadline = time.monotonic() + timeout
         pending=(self.reply or {}).get('pending') or {}
         expected_id=pending.get('id') if isinstance(pending,dict) else None
+        if self.native_stack_event_wait and expected_id and pending.get('command')=='start_stack':
+            self._native_wait_timeout=timeout
+            self._native_wait_observer=on_wait
+            try:
+                reply=self._call('wait_native_stack',dict(operationId=expected_id))
+            finally:
+                self._native_wait_observer=None
+            if reply.get('pending') or reply.get('uncertain') or (reply.get('lastResult') or {}).get('id')!=expected_id or not reply.get('snapshot',{}).get('stopped'):
+                self.unknown=True
+                raise OutcomeUnknown('Native completion did not verify the exact stopped stack. No command was replayed.')
+            if on_status:on_status(reply)
+            return reply
         reconciled_missing_status=False
         retried_stack_readback=False
         verify_stack_retry_identity=False

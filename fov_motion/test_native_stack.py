@@ -38,6 +38,19 @@ def test_native_stack_uses_one_owned_start_and_three_frame_average(tmp_path):
     assert stack['pixels'].shape==(1,3,3,4) and r.remaining_captures==7
     np.testing.assert_array_equal(stack['z_um'],[-100,-99,-98])
     assert calls==[('prepare','objective',-100.,1.,3),'start',('verify','owned')]
+
+
+def test_event_wait_keeps_stage_observation_without_matlab_status_queries(tmp_path):
+    r,calls=native_rig(tmp_path);wait=r.mes.wait;r.mes.native_stack_event_wait=True
+    def event_wait(**kwargs):
+        r.stage.pos[0]=1
+        kwargs['on_wait']() # Stage reads only while MATLAB is awaiting completion.
+        r.stage.pos[0]=0
+        return wait(**kwargs)
+    r.mes.wait=event_wait
+    with pytest.raises(ExternalActuatorChange):r.acquire_stack([0,0,-99],1,1)
+    assert r.capture_history[-1]['discarded']
+    assert calls==[('prepare','objective',-100.,1.,3),'start']
     assert r.expected_focus.tolist()==[-98,0] and not r.mes.moves
 
 

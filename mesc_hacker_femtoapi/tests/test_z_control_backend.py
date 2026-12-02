@@ -52,6 +52,45 @@ def test_generated_request_is_a_unique_function_not_a_callback_workspace_script(
     assert entry.stem=='mesbridge_'+calls[-1]['id']
 
 
+@pytest.mark.parametrize('wrong_id',[False,True])
+def test_native_event_completion_uses_one_owned_wait_not_status_polling(control,wrong_id):
+    c,calls=control
+    c.native_stack_event_wait=True
+    c.reply=dict(pending=dict(id='owned',kind='acquisition',command='start_stack'))
+    def runner(entry):
+        q=json.loads((entry.parent/'request.json').read_text());calls.append(q)
+        assert q['command']=='wait_native_stack' and q['parameters']==dict(operationId='owned')
+        reply=dict(id=q['id'],ok=True,snapshot=snapshot(),pending=[],uncertain=False,
+                   lastResult=dict(id='other' if wrong_id else 'owned',finished=True))
+        (entry.parent/'reply.json').write_text(json.dumps(reply))
+        return SimpleNamespace(stdout='',stderr='',returncode=0)
+    c._runner=runner
+    if wrong_id:
+        with pytest.raises(_backend.OutcomeUnknown,match='exact stopped'):c.wait()
+        assert c.unknown
+    else:assert c.wait()['lastResult']['id']=='owned'
+    assert [q['command'] for q in calls]==['connect','wait_native_stack']
+
+
+@pytest.mark.parametrize('retained',[False,True])
+def test_new_native_dispatcher_cannot_bypass_retained_legacy_owner(tmp_path,monkeypatch,retained):
+    monkeypatch.setattr(_backend,'ROOT',tmp_path);calls=[]
+    def runner(entry):
+        q=json.loads((entry.parent/'request.json').read_text());calls.append((q['command'],entry.read_text()))
+        reply=dict(id=q['id'],ok=True,snapshot=snapshot(),pending=[],uncertain=False)
+        if q['command']=='inspect_readiness' and retained:reply['originUm']=-100
+        if q['command']=='connect':reply['token']='new-owner'
+        (entry.parent/'reply.json').write_text(json.dumps(reply))
+        return SimpleNamespace(stdout='',stderr='',returncode=0)
+    c=_backend.MesController(runner,dispatcher_name='mes_native_stack_1222.m')
+    if retained:
+        with pytest.raises(_backend.OutcomeUnknown,match='previous native-stack owner'):c.connect()
+        assert not c.token and len(calls)==1
+    else:assert c.connect()['token']=='new-owner' and len(calls)==2
+    assert calls[0][0]=='inspect_readiness' and 'mes_native_stack_1132.m' in calls[0][1]
+    assert c.dispatcher_name=='mes_native_stack_1222.m'
+
+
 def test_missing_reply_exposes_native_error_without_resending(control):
     c,calls=control;attempts=[]
     def rejected(entry):
