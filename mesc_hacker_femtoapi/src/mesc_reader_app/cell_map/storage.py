@@ -47,6 +47,14 @@ class Volume:
 def synchronize(project):
     """Stored MES image frame maps local pixel/plane positions to absolute µm."""
     matrix = project.image_metadata.get('pixel_to_absolute_um')
+    from .geometry import update_center,validate_anchors
+    sizes=project.image_metadata
+    for cell in project.cells:
+        update_center(cell)
+        if cell.roi_kind=='line':
+            anchors=validate_anchors(cell.anchors,[sizes['size_x'],sizes['size_y'],sizes['size_z']])
+            cell.anchors=anchors.tolist()
+            cell.anchors_um=None if matrix is None else (np.c_[anchors,np.ones(2)]@np.asarray(matrix,float).T)[:,:3].tolist()
     if matrix is None:
         return
     matrix = np.asarray(matrix, dtype=float)
@@ -67,7 +75,7 @@ def save_bundle(path, stack, project):
     synchronize(project)
     path = Path(path)
     names = [c.name for c in stack.channels]
-    payload = dict(format='mesc-cell-map', version=1, project=project.to_dict(), channels=names)
+    payload = dict(format='mesc-cell-map', version=2 if any(c.roi_kind=='line' for c in project.cells) else 1, project=project.to_dict(), channels=names)
     manifest = json.dumps(payload, allow_nan=False, default=json_value)
     pixels = np.stack([np.stack([stack.plane(c, z) for z in range(stack.size_z)]) for c in range(stack.size_c)])
     temporary = None
@@ -85,7 +93,7 @@ def save_bundle(path, stack, project):
 def load_bundle(path):
     with np.load(path, allow_pickle=False) as archive:
         manifest = json.loads(str(archive['manifest'].item()))
-        if manifest.get('format') != 'mesc-cell-map' or manifest.get('version') != 1:
+        if manifest.get('format') != 'mesc-cell-map' or manifest.get('version') not in (1,2):
             raise ValueError('Unsupported Cell Map project')
         project = Project.from_dict(manifest['project'])
         stack = Volume(archive['pixels'].copy(), manifest['channels'], project.image_metadata)

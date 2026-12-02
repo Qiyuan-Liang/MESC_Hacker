@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (QMessageBox,QDialog,QVBoxLayout,QFormLayout,QLabel,QComboBox,QDialogButtonBox)
-from .alignment import plane_reference,chessboard_proposal,selection_hash
+from .alignment import plane_reference,chessboard_proposal,line_proposal,selection_hash,exported_cells
 from ..roi_transfer import successful_match_record,roi_load_guidance
 
 
@@ -57,23 +57,49 @@ class ChessboardExportDialog(QDialog):
         super().__init__(window);self.setWindowTitle('Export Cell Map cells to MES');self.proposal=None
         self.window=window;self.slot=int(inspection['selectedSlot'])
         patterns=inspection['collection']['patterns']
-        self.profiles=[(i,p) for i,p in enumerate(patterns,1) if i>=2 and p.get('scanMode')==3 and p.get('keepSampleNumberPerCycle') is False]
-        if not self.profiles:raise ValueError('In MES, select AO Special scan and configure a fixed-pixel Chessboard pattern first. Export reuses its sampling settings; it does not guess AOD parameters.')
+        self.patterns=patterns
         layout=QVBoxLayout(self);self.summary=QLabel();self.summary.setWordWrap(True);layout.addWidget(self.summary)
         form=QFormLayout();self.profile=QComboBox()
-        for i,p in self.profiles:self.profile.addItem(f'Pattern {i}: edge {p.get("edgeSize")} µm · pixels {p.get("pixelSizeX")} × {p.get("pixelSizeY")} µm')
-        self.profile.setCurrentIndex(next((k for k,(i,p) in enumerate(self.profiles) if i==self.slot),0))
-        form.addRow('Chessboard settings',self.profile);layout.addLayout(form)
+        self.kind=QComboBox();self.kind.addItem('Chessboard — centers','chessboard');self.kind.addItem('Line scan — Line ROIs','line')
+        self.kind.setCurrentIndex(1 if any(c.roi_kind=='line' for c in exported_cells(window)) else 0)
+        form.addRow('Export as',self.kind);form.addRow('MES settings',self.profile);layout.addLayout(form)
+        self.selection_note=QLabel();self.selection_note.setWordWrap(True);layout.addWidget(self.selection_note)
         note=QLabel('Replaces the selected MES pattern. Stage, focus, protocol and illumination stay unchanged. Re-match if the sample moved after matching.')
         note.setWordWrap(True);layout.addWidget(note)
-        buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Ok|QDialogButtonBox.StandardButton.Cancel)
+        buttons=self.buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Ok|QDialogButtonBox.StandardButton.Cancel)
         buttons.button(QDialogButtonBox.StandardButton.Ok).setText('Load to MES')
         buttons.accepted.connect(self.accept);buttons.rejected.connect(self.reject);layout.addWidget(buttons)
-        self.profile.currentIndexChanged.connect(self.update_proposal);self.update_proposal()
+        self.kind.currentIndexChanged.connect(self.refresh_profiles)
+        self.profile.currentIndexChanged.connect(self.update_proposal);self.refresh_profiles()
+
+    def refresh_profiles(self):
+        mode=5 if self.kind.currentData()=='line' else 3
+        self.profiles=[(i,p) for i,p in enumerate(self.patterns,1) if i>=2 and p.get('scanMode')==mode and p.get('keepSampleNumberPerCycle') is False]
+        self.profile.blockSignals(True);self.profile.clear()
+        for i,p in self.profiles:
+            details=(f'pixel {p.get("pixelSize")} µm · drift {p.get("driftLength")} µm' if mode==5 else
+                     f'edge {p.get("edgeSize")} µm · pixels {p.get("pixelSizeX")} × {p.get("pixelSizeY")} µm')
+            self.profile.addItem(f'Pattern {i}: '+details)
+        self.profile.setCurrentIndex(next((k for k,(i,p) in enumerate(self.profiles) if i==self.slot),0))
+        self.profile.blockSignals(False)
+        self.update_proposal()
 
     def update_proposal(self):
+        self.proposal=None
+        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(bool(self.profiles))
+        if not self.profiles:
+            name='Line' if self.kind.currentData()=='line' else 'Chessboard'
+            self.summary.setText(f'Configure an existing fixed-pixel {name} profile in MES AO Special scan, then reopen this export.')
+            self.selection_note.clear()
+            return
         profile=self.profiles[self.profile.currentIndex()][1]
-        self.proposal=chessboard_proposal(self.window,profile,self.slot)
+        method=line_proposal if self.kind.currentData()=='line' else chessboard_proposal
+        try:self.proposal=method(self.window,profile,self.slot)
+        except ValueError as exc:
+            self.summary.setText(str(exc));self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(False);return
+        total=len(exported_cells(self.window));count=len(self.proposal['cellIds'])
+        self.selection_note.setText((f'{total-count} Point ROI(s) excluded. Line export uses two guide anchors; MES generates the drift scan.' if self.kind.currentData()=='line'
+                                    else 'All checked groups exported as centers. Line ROIs use their midpoints.'))
         delta=np.asarray(self.proposal['matchRecord']['matrix'])[:3,3]
         self.summary.setText(f'{len(self.proposal["cellIds"])} cells → MES Pattern {self.slot}\nTranslation XYZ: '+', '.join(f'{v:+.3f}' for v in delta)+' µm')
 
@@ -82,6 +108,7 @@ class ChessboardExportDialog(QDialog):
         # frozen selection at the explicit load click, then pin it for the worker.
         try:self.update_proposal()
         except Exception as exc:QMessageBox.warning(self,'Cannot export Cell Map',str(exc));return
+        if self.proposal is None:return
         super().accept()
 
 
@@ -95,7 +122,7 @@ def export_to_mes(window):
         from roi_relocation.mes_config import MesCellMapRoiConfig
         holder={};window.mes_export_busy=True;window.update_mes_actions()
         def failed(message):
-            title,steps=roi_load_guidance(message,3)
+            title,steps=roi_load_guidance(message,(holder.get('proposal') or {}).get('originalPattern',{}).get('scanMode',3))
             box=QMessageBox(QMessageBox.Icon.Warning,title,steps,QMessageBox.StandardButton.Ok,window)
             box.setDetailedText(message);box.exec()
         def inspect(cancel,progress):return MesCellMapRoiConfig().inspect_templates()
@@ -108,6 +135,7 @@ def export_to_mes(window):
                 dialog=ChessboardExportDialog(window,inspection)
                 if dialog.exec()!=QDialog.DialogCode.Accepted:return
                 proposal=dialog.proposal
+                holder['proposal']=proposal
                 if window.cell_match_record is None or window.cell_match_record['id']!=proposal['matchRecord']['id']:
                     raise ValueError('Cell Map match changed; review Export to MES again.')
                 window.mes_export_busy=True;window.setEnabled(False)

@@ -26,6 +26,11 @@ CSV_COLUMNS = [
     "physical_y",
     "physical_z",
 ]
+def anchor_column(i,axis,units):
+    return f'anchor_{i}_z_plane' if axis=='z' and units=='px' else f'anchor_{i}_{axis}_{units}'
+
+
+CSV_COLUMNS += ['roi_kind','z_position']+[anchor_column(i,axis,units) for units in ('px','um') for i in (1,2) for axis in ('x','y','z')]
 
 
 class CoordinateRows:
@@ -43,6 +48,8 @@ class CoordinateRows:
 
 
 def project_to_dataframe(project: Project, export_enabled_only: bool = True, group_ids: set[str] | None = None):
+    from ..storage import synchronize
+    synchronize(project)
     groups = {group.group_id: group for group in project.groups}
     rows = []
     for cell in project.cells:
@@ -70,6 +77,12 @@ def project_to_dataframe(project: Project, export_enabled_only: bool = True, gro
                 "physical_z": cell.physical_z,
             }
         )
+        rows[-1]['roi_kind']=cell.roi_kind
+        rows[-1]['z_position']=cell.z_position if cell.z_position is not None else float(cell.z_index)
+        for units,anchors in (('px',cell.anchors),('um',cell.anchors_um)):
+            for i in (1,2):
+                for j,axis in enumerate(('x','y','z')):
+                    rows[-1][anchor_column(i,axis,units)]=anchors[i-1][j] if anchors is not None else None
     return CoordinateRows(rows)
 
 

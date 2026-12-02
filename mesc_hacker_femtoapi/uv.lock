@@ -83,7 +83,7 @@ wheels = [
 
 [[package]]
 name = "mesc-reader-app"
-version = "1.2.22"
+version = "1.2.23"
 source = { editable = "." }
 dependencies = [
     { name = "h5py" },

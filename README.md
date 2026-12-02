@@ -1,4 +1,4 @@
-# MESC Hacker 1.2.22
+# MESC Hacker 1.2.23
 
 Desktop tools for Femtonics `.mesc` recordings: reference images, ROI traces,
 Spike QC, 3D Cell Map annotation, and separately guarded Match FOV / MES pattern
@@ -354,8 +354,11 @@ group identity and coordinates, and reuse the same cells after FOV matching.
 2. Navigate depth with the Z slider/spinner. Adjust channel visibility, color and
    contrast, and use **Fit** to reset the view. Display orientation follows the
    recorded MES frame without changing raw pixels or stored coordinates.
-3. Select the **Current** group and click an unoccupied image location to add a
-   cell at that plane. Manage groups/cells in the editor. **On** controls a group's
+3. Set **Mode** above **Current**: **Point** (default) creates a cell with one
+   click; **Line** uses two clicks to define two 3D guide anchors. You can change
+   the displayed Z plane between clicks. Escape or **Cancel unfinished line**
+   discards an incomplete guide. Select the **Current** group before drawing.
+   Manage groups/cells in the editor. **On** controls a group's
    marker visibility; **Export** independently selects its cells for export.
 4. Click **Save Project**. One compressed `.cellmap` contains the images, cells,
    groups and metadata. The default name is `recording_comment.cellmap`, omitting
@@ -368,6 +371,24 @@ origin; they remain useful for annotation but cannot automatically use the MES
 matching/export actions. **Export** offers coordinate CSV, clipboard coordinates
 and current-view TIFF with or without annotations. **Save Project** preserves
 the full editable image-and-ROI project.
+
+### Draw and edit Line ROIs
+
+A line stores both anchors in volume coordinates and, for calibrated MES stacks,
+in original absolute XYZ µm. Its cell coordinate is their **3D midpoint**, including
+fractional depth between image planes. Both anchors and the midpoint are saved;
+CSV exports include them. TIFF Line annotations also save/reopen, but TIFF-only
+maps still lack the calibrated MES frame required for matching/export.
+
+Click an anchor to select it. Dragging changes XY and assigns it to the **currently
+displayed Z plane**, as in MES. The **Anchor 1/2 → Z plane** control changes its
+depth directly. A square marks an anchor on the displayed plane; triangles mark
+anchors above/below it. Each endpoint is evaluated separately, so a line may
+connect two different depths. Undo restores the previous geometry.
+
+The drawn segment is the **guide**, not a simulation of the full drift scan.
+MES builds the actual scan from the guide and its own Pixel size/Drift length
+settings. Cell Map does not extend or resample the endpoints itself.
 
 ### Match a volume and export its cells to MES
 
@@ -435,8 +456,14 @@ For microscope export:
 1. Complete **this Cell Map's own Match FOV** in the current MES session.
 2. Check **Export** for the desired groups and click **Export to MES**.
 3. Review the selected destination **Pattern 2–16** and an existing fixed-pixel
-   **Chessboard** profile, then click **Load to MES**. Pattern 1 is background;
-   Cell Map export currently supports Chessboard only.
+   MES profile. **Line scan — Line ROIs** is the default when checked groups
+   contain lines: both anchors receive the match translation and are loaded as
+   Line guides. Pixel size and drift length come from the chosen MES Line profile.
+   Point ROIs are excluded from this route, with their count shown in the dialog.
+   **Chessboard — centers** explicitly exports every checked cell's center,
+   using line midpoints where needed. Then click **Load to MES**. Pattern 1 is
+   background. A single MES pattern uses one scan mode; mixed Point/Line maps
+   require separate exports to keep both native types.
 4. Inspect placement in MES before scanning. Loading checks stopped AO 2P,
    calibrated AO reach, profile compatibility and native readback. It can replace
    a different current scan mode using the selected existing profile; it does not
@@ -444,7 +471,8 @@ For microscope export:
 
 A saved map retains an alignment audit, not live export authorization. Reopening
 the map, restarting MES or moving the sample requires a new appropriate match.
-See [Cell Map coordinates and MES export](CELL_MAP_MES_1.2.17.md) for validation
+See [Line drawing and export](CELL_MAP_LINES_1.2.23.md) and
+[Cell Map coordinates and MES export](CELL_MAP_MES_1.2.17.md) for validation
 limits, including the remaining supervised acceptance work.
 
 ## Microscope setup and operating boundaries

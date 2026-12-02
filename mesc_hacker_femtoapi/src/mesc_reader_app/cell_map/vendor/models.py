@@ -28,6 +28,9 @@ class CellRegistration:
     physical_z: float | None = None
     z_position: float | None = None
     source_geometry: dict | None = None
+    roi_kind: str = "point"
+    anchors: list[list[float]] | None = None
+    anchors_um: list[list[float]] | None = None
 
 
 @dataclass
@@ -102,7 +105,7 @@ class Project:
             "image_path": self.image_path,
             "image_metadata": self.image_metadata,
             "groups": [asdict(group) for group in self.groups],
-            "cells": [asdict(cell) for cell in self.cells],
+            "cells": [cell_dict(cell) for cell in self.cells],
             "mes_export": self.mes_export,
         }
 
@@ -123,3 +126,10 @@ class Project:
     @classmethod
     def load(cls, path: str | Path) -> Project:
         return cls.from_dict(json.loads(Path(path).read_text(encoding="utf-8")))
+
+
+def cell_dict(cell):
+    data=asdict(cell)
+    if cell.roi_kind=='point':
+        for name in ('roi_kind','anchors','anchors_um'):data.pop(name)
+    return data

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mesc-reader-app"
-version = "1.2.22"
+version = "1.2.23"
 description = "Cross-platform Femtonics recording browser and scientific exporter"
 requires-python = ">=3.11,<3.14"
 dependencies = ["PySide6>=6.7,<7", "pyqtgraph>=0.13,<0.15", "h5py>=3.11,<4", "numpy>=1.26,<3", "scipy>=1.13,<2", "tifffile>=2023.4", "websocket-client==1.9.0"]

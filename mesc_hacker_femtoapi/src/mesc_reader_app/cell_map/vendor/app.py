@@ -334,7 +334,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.current_rgb_image: np.ndarray | None = None
         self.undo_stack: list[tuple[str, dict, str | None, str | None]] = []
 
-        self.viewer = StackViewer()
+        self.viewer = self.create_viewer()
         self.viewer.image_clicked.connect(self.add_cell_from_click)
         self.viewer.image_right_clicked.connect(self.delete_nearest_cell_at)
         self.viewer.image_double_clicked.connect(self.edit_nearest_cell_notes_at)
@@ -533,6 +533,9 @@ class MainWindow(QtWidgets.QMainWindow):
         layout.addLayout(row2)
         layout.addWidget(self.stack_label)
         return panel
+
+    def create_viewer(self):
+        return StackViewer()
 
     def _image_panel(self) -> QtWidgets.QWidget:
         panel = QtWidgets.QWidget()

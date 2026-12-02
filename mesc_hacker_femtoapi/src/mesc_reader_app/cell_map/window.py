@@ -8,9 +8,10 @@ from PySide6 import QtCore, QtWidgets
 from .vendor.app import MainWindow
 from .vendor.models import Project
 from .storage import save_bundle, load_bundle, synchronize
+from .line_editor import LineEditingMixin
 
 
-class CellMapWindow(MainWindow):
+class CellMapWindow(LineEditingMixin,MainWindow):
     def __init__(self,owner=None):
         self.mesc_owner=owner;self.cell_match_record=None;self.match_dialog=None;self.mes_export_busy=False
         self.volume_token=uuid.uuid4().hex
@@ -61,7 +62,7 @@ class CellMapWindow(MainWindow):
         self.match_fov_button.setToolTip('Match the currently selected Cell Map plane; the transform applies to every cell.' if ready else
                                        'Requires a calibrated MES stack and the main app in control mode.')
         self.export_mes_button.setEnabled(bool(ready and self.cell_match_record))
-        self.export_mes_button.setToolTip('Load cells from groups checked Export, using this Cell Map Match FOV and an existing Chessboard profile.')
+        self.export_mes_button.setToolTip('Export checked groups as Line guides or Chessboard centers, using this Cell Map match and an existing MES sampling profile.')
         if self.cell_match_record:
             delta=[self.cell_match_record['matrix'][i][3] for i in range(3)]
             self.match_label.setText('Matched · ΔXYZ '+', '.join(f'{v:+.2f}' for v in delta)+' µm')
@@ -90,6 +91,7 @@ class CellMapWindow(MainWindow):
 
     def move_cell_to(self, cell_id, x, y):
         cell = next((c for c in self.project.cells if c.cell_id == cell_id), None)
+        if cell is not None and cell.roi_kind=='line':return self.move_line_center(cell,x,y)
         if cell is not None:cell.z_position = None
         super().move_cell_to(cell_id, x, y)
 

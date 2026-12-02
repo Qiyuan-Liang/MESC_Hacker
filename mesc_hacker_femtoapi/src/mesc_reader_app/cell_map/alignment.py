@@ -93,25 +93,40 @@ def exported_cells(window):
 
 
 def chessboard_proposal(window,template,slot,record=None):
+    return cell_pattern_proposal(window,template,slot,'chessboard',record)
+
+
+def line_proposal(window,template,slot,record=None):
+    return cell_pattern_proposal(window,template,slot,'line',record)
+
+
+def cell_pattern_proposal(window,template,slot,kind,record=None):
     record=deepcopy(record or current_match(window,allow_main=False))
     if not record or not(record.get('finalFocus') or {}).get('matlabPid'):
         raise ValueError('Run Match FOV in this Cell Map before Export to MES.')
     if type(slot) is not int or not 2<=slot<=16:raise ValueError('Select MES Pattern 2 through Pattern 16.')
-    if template.get('scanMode')!=3 or template.get('keepSampleNumberPerCycle') is not False:
-        raise ValueError('Select an existing fixed-pixel Chessboard sampling profile in MES. No sampling parameters are guessed.')
+    mode={'chessboard':3,'line':5}.get(kind)
+    if mode is None or template.get('scanMode')!=mode or template.get('keepSampleNumberPerCycle') is not False:
+        raise ValueError('Select an existing fixed-pixel '+('Line' if kind=='line' else 'Chessboard')+' sampling profile in MES. No sampling parameters are guessed.')
     cells=exported_cells(window)
+    if kind=='line':
+        cells=[c for c in cells if c.roi_kind=='line']
+        if not cells:raise ValueError('No Line ROIs in groups checked Export. Draw a Line or choose Chessboard centers.')
     points=np.array([[c.physical_x,c.physical_y,c.physical_z] for c in cells],float)
     if not np.isfinite(points).all():raise ValueError('Cells need calibrated absolute MES coordinates.')
-    original=deepcopy(template);original['centerPoints']=points.T.tolist()
+    original=deepcopy(template)
+    if kind=='line':original['guideLine']=[np.asarray(c.anchors_um,float).T.tolist() for c in cells]
+    else:original['centerPoints']=points.T.tolist()
     translated=transform_pattern(original,record['matrix'])
     proposal=dict(schema='translated-roi-preview-v1',sourceFrame=deepcopy(record['sourceFrame']),matchRecord=record,
         originalPattern=original,translatedPattern=translated,destinationSlot=slot,nativeWriteAllowed=True,
-        cellIds=[c.cell_id for c in cells],parametersPreservedExceptGeometry=True)
+        cellIds=[c.cell_id for c in cells],roiKind=kind,parametersPreservedExceptGeometry=True)
     proposal['cellMapSelectionHash']=selection_hash(window)
     return proposal
 
 
 def selection_hash(window):
     cells=exported_cells(window)
-    return hashlib.sha256(json.dumps([dict(id=c.cell_id,group=c.group_id,xyz=[c.physical_x,c.physical_y,c.physical_z])
+    return hashlib.sha256(json.dumps([dict(id=c.cell_id,group=c.group_id,kind=c.roi_kind,
+                                     anchors=c.anchors,anchors_um=c.anchors_um,xyz=[c.physical_x,c.physical_y,c.physical_z])
                                      for c in cells],sort_keys=True,allow_nan=False).encode()).hexdigest()
